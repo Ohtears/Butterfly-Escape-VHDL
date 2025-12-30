@@ -1,0 +1,77 @@
+graph TD
+    %% Main Game FSM
+    subgraph Main_FSM["Main Game FSM (Moore)"]
+        INIT[INIT<br/>7seg: Student Code<br/>Initialize Board]
+        GAME[GAME<br/>7seg: Time, Score<br/>Active Gameplay]
+        WIN[WIN<br/>7seg: Bord]
+        LOSS[LOSS<br/>7seg: Bakht]
+        
+        INIT -->|Start Button| GAME
+        GAME -->|All Balls Cleared| WIN
+        GAME -->|Balls Reach End| LOSS
+        WIN -->|Reset Button| INIT
+        LOSS -->|Reset Button| INIT
+    end
+    
+    %% Ball State Machine
+    subgraph Ball_FSM["Ball States (Per Ball)"]
+        B_INACTIVE[INACTIVE<br/>Not in play]
+        B_QUEUED[QUEUED<br/>Waiting in spiral]
+        B_LAUNCHED[LAUNCHED<br/>Player shot<br/>in flight]
+        B_MOVING[MOVING<br/>Part of spiral<br/>advancing]
+        B_MATCHING[MATCHING<br/>Evaluating matches]
+        B_EXPLODING[EXPLODING<br/>Match found<br/>removal animation]
+        B_DESTROYED[DESTROYED<br/>Ready to deallocate]
+        
+        B_INACTIVE -->|Game = GAME| B_QUEUED
+        B_QUEUED -->|Spiral Advances| B_MOVING
+        B_LAUNCHED -->|Collides with Spiral| B_MOVING
+        B_MOVING -->|Collision Detected| B_MATCHING
+        B_MATCHING -->|Match Found ≥3| B_EXPLODING
+        B_MATCHING -->|No Match| B_MOVING
+        B_EXPLODING -->|Animation Done| B_DESTROYED
+        B_DESTROYED --> B_INACTIVE
+        B_MOVING -->|Player Shoots| B_LAUNCHED
+    end
+    
+    %% Shooter State Machine
+    subgraph Shooter_FSM["Shooter States (Singleton)"]
+        S_IDLE[IDLE<br/>Waiting for input]
+        S_AIMING[AIMING<br/>Adjusting angle<br/>0-90 degrees]
+        S_FIRING[FIRING<br/>Ball launched]
+        
+        S_IDLE -->|Game = GAME &<br/>Balls in Queue &<br/>Degree Adjust Press| S_AIMING
+        S_AIMING -->|Degree Left/Right| S_AIMING
+        S_AIMING -->|Shoot Button| S_FIRING
+        S_FIRING -->|Ball Launched| S_IDLE
+    end
+    
+    %% Input Controls
+    subgraph Inputs["5 Push Buttons"]
+        BTN1[Button 1: Degree Right]
+        BTN2[Button 2: Degree Left]
+        BTN3[Button 3: Reset]
+        BTN4[Button 4: Shoot]
+        BTN5[Button 5: Start]
+    end
+    
+    %% Connections between FSMs
+    GAME -.->|Enables| Ball_FSM
+    GAME -.->|Enables| Shooter_FSM
+    
+    style INIT fill:#e1f5ff
+    style GAME fill:#c8e6c9
+    style WIN fill:#fff9c4
+    style LOSS fill:#ffccbc
+    
+    style B_INACTIVE fill:#e0e0e0
+    style B_QUEUED fill:#bbdefb
+    style B_LAUNCHED fill:#ffccbc
+    style B_MOVING fill:#c8e6c9
+    style B_MATCHING fill:#fff9c4
+    style B_EXPLODING fill:#ffab91
+    style B_DESTROYED fill:#d0d0d0
+    
+    style S_IDLE fill:#e1bee7
+    style S_AIMING fill:#f8bbd0
+    style S_FIRING fill:#ef9a9a
