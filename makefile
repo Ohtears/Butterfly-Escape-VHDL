@@ -1,3 +1,5 @@
+SHELL := /bin/bash
+
 # Tools
 GHDL = ghdl
 GTKWAVE = gtkwave
