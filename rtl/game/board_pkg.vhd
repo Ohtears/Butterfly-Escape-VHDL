@@ -8,8 +8,8 @@ package board_pkg is
     
     -- Key positions (using 0-indexed coordinates)
     constant START_X : integer := 6;  -- Column 7 (middle of width 13)
-    constant START_Y : integer := 6;  -- Row 7 (bottom row)
-    constant END_X   : integer := 3;  -- Column 4
+    constant START_Y : integer := 6;  -- Row 7 (bottom row) 
+    constant END_X   : integer := 3;  -- Column 4 (center of spiral)
     constant END_Y   : integer := 3;  -- Row 4 (center of spiral)
     
     constant MAX_PATH_LENGTH : integer := 85;  -- Total positions in spiral (need to compute this in the future)

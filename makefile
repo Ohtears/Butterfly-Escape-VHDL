@@ -3,7 +3,7 @@ GHDL = ghdl
 GTKWAVE = gtkwave
 GHDL_FLAGS = --std=08 --ieee=synopsys -fexplicit
 GHDL_ELAB_FLAGS = --std=08 --ieee=synopsys -fexplicit
-GHDL_RUN_FLAGS = --stop-time=1ms
+GHDL_RUN_FLAGS = --stop-time=10000ms
 
 # Directories
 RTL_DIR = rtl
