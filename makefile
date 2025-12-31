@@ -16,7 +16,7 @@ WORK = work
 # Auto-discover all VHDL source files
 PACKAGES = $(shell find $(RTL_DIR) -name '*_pkg.vhd' 2>/dev/null)
 RTL_SRCS = $(shell find $(RTL_DIR) -name '*.vhd' ! -name '*_pkg.vhd' 2>/dev/null | sort)
-TB_SRCS = $(shell find $(TB_DIR) -name 'tb_*.vhd' 2>/dev/null | sort)
+TB_SRCS = $(shell find $(TB_DIR) -name '*_tb.vhd' 2>/dev/null | sort)
 
 # Extract testbench entity names (remove path and .vhd extension)
 TB_ENTITIES = $(notdir $(basename $(TB_SRCS)))
@@ -31,7 +31,7 @@ YELLOW = \033[0;33m
 BLUE = \033[0;34m
 NC = \033[0m # No Color
 
-KNOWN_TARGETS = compile compile-tb simu wave test-unit test-integration test-all check list-sources list-tests clean distclean help init all
+KNOWN_TARGETS = compile compile-tb simu wave test-unit test-integration test-all check list-sources list-tests clean dis2lean help init all
 
 # Default target
 .PHONY: all
@@ -194,7 +194,7 @@ test-unit:
 	@printf "\n"
 	@passed=0; failed=0; \
 	for tb in $(TB_ENTITIES); do \
-		if echo $$tb | grep -q "^tb_" && ! echo $$tb | grep -q "subsystem\|top"; then \
+		if echo $$tb | grep -q "_tb$$" && ! echo $$tb | grep -q "subsystem\|top"; then \
 			printf "========================================\n"; \
 			printf "Running $$tb...\n"; \
 			printf "========================================\n"; \
@@ -214,6 +214,7 @@ test-unit:
 	printf "========================================\n"; \
 	if [ $$failed -gt 0 ]; then exit 1; fi
 
+
 # Run all integration tests
 .PHONY: test-integration
 test-integration:
@@ -221,7 +222,7 @@ test-integration:
 	@printf "\n"
 	@passed=0; failed=0; \
 	for tb in $(TB_ENTITIES); do \
-		if echo $$tb | grep -q "subsystem"; then \
+		if echo $$tb | grep -q "subsystem_tb$$"; then \
 			printf "========================================\n"; \
 			printf "Running $$tb...\n"; \
 			printf "========================================\n"; \
@@ -240,6 +241,7 @@ test-integration:
 	printf "Test Results: $(GREEN)$$passed passed$(NC), $(RED)$$failed failed$(NC)\n"; \
 	printf "========================================\n"; \
 	if [ $$failed -gt 0 ]; then exit 1; fi
+
 
 # Run all tests
 .PHONY: test-all
@@ -292,14 +294,14 @@ list-tests:
 	@printf "\n"
 	@printf "$(YELLOW)Unit Tests:$(NC)\n"
 	@for tb in $(TB_ENTITIES); do \
-		if echo $$tb | grep -q "^tb_" && ! echo $$tb | grep -q "subsystem\|top"; then \
+		if echo $$tb | grep -q "_tb$$" && ! echo $$tb | grep -q "subsystem\|top"; then \
 			printf "  - $$tb\n"; \
 		fi; \
 	done
 	@printf "\n"
 	@printf "$(YELLOW)Integration Tests:$(NC)\n"
 	@for tb in $(TB_ENTITIES); do \
-		if echo $$tb | grep -q "subsystem"; then \
+		if echo $$tb | grep -q "subsystem_tb$$"; then \
 			printf "  - $$tb\n"; \
 		fi; \
 	done
@@ -312,8 +314,7 @@ list-tests:
 	done
 	@printf "\n"
 	@printf "Usage: make simu <testbench_name>\n"
-	@printf "Example: make simu tb_ball_physics\n"
-
+	@printf "Example: make simu alu_tb\n"
 
 # Clean build artifacts
 .PHONY: clean
