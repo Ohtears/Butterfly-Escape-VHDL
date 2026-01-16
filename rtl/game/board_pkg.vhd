@@ -6,7 +6,17 @@ package board_pkg is
     constant BOARD_WIDTH  : integer := 13;
     constant BOARD_HEIGHT : integer := 7;
     
-    -- Key positions (using 0-indexed coordinates)
+    -- (0, 0) is at top left.
+
+    -- *************
+    -- *************
+    -- *************
+    -- ***C*********
+    -- *************
+    -- *************
+    -- ******S......
+
+    -- positions (using 0-indexed coordinates)
     constant START_X : integer := 6;  -- Column 7 (middle of width 13)
     constant START_Y : integer := 6;  -- Row 7 (bottom row) 
     constant END_X   : integer := 3;  -- Column 4 (center of spiral)
@@ -15,19 +25,18 @@ package board_pkg is
     constant MAX_PATH_LENGTH : integer := 85;  -- Total positions in spiral (need to compute this in the future)
     constant PATH_INVALID    : integer := -1;
     
-    -- Position type
     type position_t is record
         x : integer range 0 to BOARD_WIDTH-1;
         y : integer range 0 to BOARD_HEIGHT-1;
     end record;
     
-    -- Spiral path array (index 0 = start, index 84 = end)
+    -- Spiral path array (index 0 = start, index 85 = end)
     type spiral_path_t is array (0 to MAX_PATH_LENGTH-1) of position_t;
     
     -- Ball presence array (index corresponds to path position)
     type ball_array_t is array (0 to MAX_PATH_LENGTH-1) of std_logic;
     
-    -- Reverse lookup table: given (y,x) position, get path index
+    -- Reverse lookup table: given (y, x) position, get path index
     type path_lookup_t is array (0 to BOARD_HEIGHT-1, 0 to BOARD_WIDTH-1) of integer 
         range PATH_INVALID to MAX_PATH_LENGTH-1;
     
@@ -36,25 +45,19 @@ package board_pkg is
     type ball_color_array_t is array (0 to MAX_PATH_LENGTH-1) of color_t;
     
     -- Spiral generation function
-    function generate_spiral_path return spiral_path_t;
-    function generate_path_lookup(path : spiral_path_t) return path_lookup_t;
-    
-    -- The actual spiral path (constant, computed at elaboration time)
-    constant SPIRAL_PATH : spiral_path_t := generate_spiral_path;
-    
-    -- Reverse lookup table (constant, computed at elaboration time)
-    constant PATH_LOOKUP : path_lookup_t := generate_path_lookup(SPIRAL_PATH);
+    impure function generate_spiral_path return spiral_path_t;
+    impure function generate_path_lookup(path : spiral_path_t) return path_lookup_t;
 
     function is_valid_position(x, y : integer) return boolean;
-    function is_on_path(x, y : integer) return boolean;
-    function get_path_index(x, y : integer) return integer;
+    function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean;
+    function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer;
     function color_to_rgb(c : color_t) return std_logic_vector;  -- 12-bit RGB
     
 end package board_pkg;
 
 package body board_pkg is
 
-    function generate_spiral_path return spiral_path_t is
+    impure function generate_spiral_path return spiral_path_t is
         variable path : spiral_path_t;
         variable x, y : integer;
         variable left, right, top, bottom : integer;
@@ -63,9 +66,9 @@ package body board_pkg is
         x := START_X;
         y := START_Y;
         
+        top := 0;
         left := 0;
         right := BOARD_WIDTH - 1;
-        top := 0;
         bottom := BOARD_HEIGHT - 1;
         
         path(idx) := (x => x, y => y);
@@ -101,17 +104,25 @@ package body board_pkg is
             end loop;
             
             -- Shrink the layer
+            top := top + 1;
             left := left + 1;
             right := right - 1;
-            top := top + 1;
             bottom := bottom - 1;
-            
+ 
         end loop;
         
         return path;
     end function;
     
-    function generate_path_lookup(path : spiral_path_t) return path_lookup_t is
+    impure function generate_ball_array(path: spiral_path_t) return ball_array_t is
+        variable ball_array : ball_array_t;
+    begin
+        
+
+    end function
+
+
+    impure function generate_path_lookup(path : spiral_path_t) return path_lookup_t is
         variable lookup : path_lookup_t;
     begin
         -- Initialize all positions to invalid
@@ -134,20 +145,20 @@ package body board_pkg is
         return (x >= 0 and x < BOARD_WIDTH and y >= 0 and y < BOARD_HEIGHT);
     end function;
     
-    function is_on_path(x, y : integer) return boolean is
+    function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean is
     begin
         if not is_valid_position(x, y) then
             return false;
         end if;
-        return PATH_LOOKUP(y, x) /= PATH_INVALID;
+        return pathlookup(y, x) /= PATH_INVALID;
     end function;
     
-    function get_path_index(x, y : integer) return integer is
+    function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer is
     begin
         if not is_valid_position(x, y) then
             return PATH_INVALID;
         end if;
-        return PATH_LOOKUP(y, x);
+        return pathlookup(y, x);
     end function;
     
     function color_to_rgb(c : color_t) return std_logic_vector is

@@ -22,10 +22,6 @@ end seven_seg_driver;
 
 architecture rtl of seven_seg_driver is
 
-    -- Define states for readability
-    type state_type is (Init, Game, Win, Lose);
-    signal current_state : state_type;
-
     -- Helper function: convert character to 7-segment encoding
     function to_7seg_char(c : character) return std_logic_vector is
         variable seg : std_logic_vector(6 downto 0);
@@ -62,10 +58,10 @@ begin
     --------------------------------------------------------------
     -- Seven segment display logic
     --------------------------------------------------------------
-    process(current_state, degree, score, time_passed)
+    process(game_state, degree, score, time_passed)
         variable deg_abs : integer;
     begin
-        case current_state is
+        case game_state is
 
             --------------------------------------------------
             when Init =>

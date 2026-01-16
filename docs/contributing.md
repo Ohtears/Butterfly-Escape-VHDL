@@ -8,7 +8,7 @@
 - ✅ End with `_pkg.vhd` → compiled first automatically
 
 ## Testbench Files
-- ✅ End with `tb_` → automatically discovered for testing
+- ✅ End with `_tb.vhd` → automatically discovered for testing
 
 ## File Organization
 - ✅ RTL files: anywhere under `rtl/`

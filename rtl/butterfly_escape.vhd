@@ -2,6 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.game_types_pkg.all;
+use work.board_pkg;
 
 entity butterfly_escape is
     port (
@@ -15,7 +16,7 @@ entity butterfly_escape is
         shoot_p    : in  std_logic;
 
         -- LED output
-        LED        : out std_logic_vector(9 downto 0);
+        LEDR        : out std_logic_vector(9 downto 0);
 
         -- Seven segment outputs
         HEX5       : out std_logic_vector(6 downto 0);
@@ -66,7 +67,7 @@ begin
             reset_n    => reset_n,
             game_state => game_state_sig,
             degree     => degree_sig,
-            LED        => LED
+            LEDR        => LEDR
         );
 
     ------------------------------------------------------------------

@@ -11,7 +11,7 @@ entity boardpkg_tb is
 end entity boardpkg_tb;
 
 architecture test of boardpkg_tb is
-    
+
     signal test_complete : boolean := false;
     
 begin
@@ -21,9 +21,12 @@ begin
         variable grid : string(1 to BOARD_WIDTH);
         variable path_at_pos : integer;
         variable dx, dy, dist : integer;
-        
+        variable SPIRAL_PATH : spiral_path_t;
+        variable PATH_LOOKUP : path_lookup_t;
+            
     begin
-        -- Print header
+        SPIRAL_PATH := generate_spiral_path;
+        PATH_LOOKUP := generate_path_lookup(SPIRAL_PATH);
         write(l, string'("========================================"));
         writeline(output, l);
         write(l, string'("Board Package Test"));
@@ -98,7 +101,7 @@ begin
         end loop;
         writeline(output, l);
         
-        -- Test 4: Visual grid representation (like Python output)
+        -- Test 4: Visual grid representation
         write(l, string'("TEST 4: Visual Grid Representation"));
         writeline(output, l);
         write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
@@ -114,7 +117,7 @@ begin
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
                 elsif path_at_pos = MAX_PATH_LENGTH-1 then
-                    grid(col+1) := 'C';  -- Center (end)
+                    grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
                 end if;
@@ -202,12 +205,12 @@ begin
         writeline(output, l);
         
         -- Test is_valid_position
-        if is_valid_position(0, 0) and 
+        if is_valid_position(0, 0)                          and 
            is_valid_position(BOARD_WIDTH-1, BOARD_HEIGHT-1) and
-           not is_valid_position(-1, 0) and
-           not is_valid_position(0, -1) and
-           not is_valid_position(BOARD_WIDTH, 0) and
-           not is_valid_position(0, BOARD_HEIGHT) then
+           not is_valid_position(-1, 0)                     and
+           not is_valid_position(0, -1)                     and
+           not is_valid_position(BOARD_WIDTH, 0)            and
+           not is_valid_position(0, BOARD_HEIGHT)           then
             write(l, string'("PASS: is_valid_position works correctly"));
         else
             write(l, string'("FAIL: is_valid_position has errors"));
@@ -217,13 +220,13 @@ begin
         -- Test is_on_path
         -- Verify that some key positions on the spiral are recognized,
         -- and optionally check a position outside the board.
-        if is_on_path(START_X, START_Y) and   -- Start is on the path
-           is_on_path(END_X, END_Y) and       -- End is on the path
-           is_on_path(0, 0) and               -- 0,0 is actually part of the spiral
-           not is_on_path(-1, 0) and          -- Outside left
-           not is_on_path(0, -1) and          -- Outside top
-           not is_on_path(BOARD_WIDTH, 0) and -- Outside right
-           not is_on_path(0, BOARD_HEIGHT)    -- Outside bottom
+        if is_on_path(START_X, START_Y, PATH_LOOKUP)   and   -- Start is on the path
+           is_on_path(END_X, END_Y, PATH_LOOKUP)       and   -- End is on the path
+           is_on_path(0, 0, PATH_LOOKUP)               and   -- 0,0 is actually part of the spiral
+           not is_on_path(-1, 0, PATH_LOOKUP)          and   -- Outside left
+           not is_on_path(0, -1, PATH_LOOKUP)          and   -- Outside top
+           not is_on_path(BOARD_WIDTH, 0, PATH_LOOKUP) and   -- Outside right
+           not is_on_path(0, BOARD_HEIGHT, PATH_LOOKUP)      -- Outside bottom
         then
             write(l, string'("PASS: is_on_path works correctly"));
         else
@@ -232,8 +235,8 @@ begin
         writeline(output, l);
         
         -- Test get_path_index
-        if get_path_index(START_X, START_Y) = 0 and
-           get_path_index(END_X, END_Y) = MAX_PATH_LENGTH-1 then
+        if get_path_index(START_X, START_Y, PATH_LOOKUP) = 0 and
+           get_path_index(END_X, END_Y, PATH_LOOKUP) = MAX_PATH_LENGTH-1 then
             write(l, string'("PASS: get_path_index works correctly"));
         else
             write(l, string'("FAIL: get_path_index has errors"));
@@ -245,9 +248,9 @@ begin
         write(l, string'("TEST 9: Color to RGB Conversion"));
         writeline(output, l);
         
-        if color_to_rgb(RED) = x"F00" and
-           color_to_rgb(BLUE) = x"00F" and
-           color_to_rgb(GREEN) = x"0F0" and
+        if color_to_rgb(RED) = x"F00"    and
+           color_to_rgb(BLUE) = x"00F"   and
+           color_to_rgb(GREEN) = x"0F0"  and
            color_to_rgb(YELLOW) = x"FF0" and
            color_to_rgb(PURPLE) = x"F0F" then
             write(l, string'("PASS: color_to_rgb works correctly"));

@@ -12,7 +12,7 @@ entity led_manager is
         reset_n    : in  std_logic;
         game_state : in game_state_t;
         degree     : in  integer range -90 to 90;
-        LED        : out std_logic_vector(LED_COUNT-1 downto 0)
+        LEDR        : out std_logic_vector(LED_COUNT-1 downto 0)
     );
 end entity;
 
@@ -81,6 +81,6 @@ begin
         end case;
     end process;
 
-    LED <= led_next;
+    LEDR <= led_next;
 
 end architecture;

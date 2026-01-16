@@ -20,7 +20,7 @@ architecture sim of butterfly_escape_tb is
     signal turn_right : std_logic := '0';
     signal shoot_p    : std_logic := '0';
 
-    signal LED        : std_logic_vector(9 downto 0);
+    signal LEDR        : std_logic_vector(9 downto 0);
     signal HEX5       : std_logic_vector(6 downto 0);
     signal HEX4       : std_logic_vector(6 downto 0);
     signal HEX3       : std_logic_vector(6 downto 0);
@@ -41,7 +41,7 @@ begin
             turn_left  => turn_left,
             turn_right => turn_right,
             shoot_p    => shoot_p,
-            LED        => LED,
+            LEDR        => LEDR,
             HEX5       => HEX5,
             HEX4       => HEX4,
             HEX3       => HEX3,

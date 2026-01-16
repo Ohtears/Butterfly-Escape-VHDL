@@ -3,6 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.game_types_pkg.all;
+use work.board_pkg.all;
 
 entity game_fsm is
     port (
@@ -13,6 +14,9 @@ entity game_fsm is
         turn_left  : in  std_logic;
         turn_right : in  std_logic;
         shoot_p    : in  std_logic;
+
+        -- spiral_path_s : out spiral_path_t;
+        -- path_lookup_s : out path_lookup_t;
 
         game_state : out game_state_t;
         degree     : out integer range -90 to 90;
@@ -32,8 +36,23 @@ architecture rtl of game_fsm is
     signal sec_cnt    : unsigned(25 downto 0) := (others => '0');
     signal sec_tick   : std_logic := '0';
 
-begin
+    signal write_enable_memory : std_logic;
+    signal read_enable_memory  : std_logic;
+    signal address_memory      : std_logic_vector(7 downto 0);
+    signal data_bus_memory     : std_logic_vector(7 downto 0);
 
+
+    memory: entity work.data_mem
+        port map (
+            clk  => clk,
+            CS   => '1',
+            WrEN   => write_enable_memory,
+            RdEn => read_enable_memory,         
+            Addr  => address_memory,                        
+            Data => data_bus_memory
+        );
+
+begin
     ------------------------------------------------------------------
     -- 1 second tick
     ------------------------------------------------------------------
@@ -57,6 +76,8 @@ begin
     -- FSM + game logic
     ------------------------------------------------------------------
     process(clk, reset_n)
+    variable SPIRAL_PATH : spiral_path_t;
+    variable PATH_LOOKUP : path_lookup_t;
     begin
         if reset_n = '0' then
             state     <= Init;
@@ -73,12 +94,15 @@ begin
                     deg_reg   <= 0;
                     score_reg <= 0;
                     time_reg  <= 0;
-
+                  
                     if start_p = '1' then
                         state <= Game;
+                        SPIRAL_PATH := generate_spiral_path;
+                        PATH_LOOKUP := generate_path_lookup(SPIRAL_PATH);
+                        
                     end if;
-
-                ------------------------------------------------------
+                    
+                    ------------------------------------------------------
                 when Game =>
                     -- Degree control
                     if turn_left = '1' and deg_reg > -90 then
@@ -114,6 +138,8 @@ begin
 
             end case;
         end if;
+        -- spiral_path_s <= SPIRAL_PATH;
+        -- path_lookup_s <= PATH_LOOKUP;
     end process;
 
     ------------------------------------------------------------------
