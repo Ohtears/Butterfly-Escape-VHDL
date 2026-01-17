@@ -23,14 +23,14 @@ end entity lfsr_generator;
 
 architecture rtl of lfsr_generator is
     
-    signal lfsr_state : std_logic_vector(31 downto 0);
+    signal lfsr_state : std_logic_vector(31 downto 0) := (others => '0');
     
 begin
     
     process(clk)
     begin
         if rising_edge(clk) then
-            if reset_n = '0' then
+            if reset_n = '1' then
                 -- Initialize with generic seed
                 lfsr_state <= SEED;
                 rand_valid <= '1';
