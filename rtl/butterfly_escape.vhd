@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.game_types_pkg.all;
-use work.board_pkg;
+use work.board_pkg.all;
 
 entity butterfly_escape is
     port (
@@ -14,6 +14,10 @@ entity butterfly_escape is
         turn_left  : in  std_logic;
         turn_right : in  std_logic;
         shoot_p    : in  std_logic;
+
+        -- Switches
+
+        random_board_gen : in std_logic;
 
         -- LED output
         LEDR        : out std_logic_vector(9 downto 0);
@@ -31,10 +35,16 @@ end entity;
 architecture rtl of butterfly_escape is
 
     -- Signals to connect submodules
-    signal game_state_sig : game_state_t;
-    signal degree_sig     : integer range -90 to 90;
-    signal score_sig      : integer range 0 to 99;
-    signal time_sig       : integer range 0 to 99;
+    signal game_state_sig   : game_state_t;
+    signal degree_sig       : integer range -90 to 90;
+    signal score_sig        : integer range 0 to 99;
+    signal time_sig         : integer range 0 to 99;
+
+    signal random_32bit     : std_logic_vector(31 downto 0);
+    signal random_is_valid  : std_logic;
+    signal board_array      : spiral_path_t;
+    signal start_generation : std_logic;
+    signal board_is_valid   : std_logic;
 
 begin
 
@@ -53,6 +63,35 @@ begin
             degree     => degree_sig,
             score      => score_sig,
             time_sec   => time_sig
+        );
+
+    ------------------------------------------------------------------
+    -- Board Generator
+    ------------------------------------------------------------------
+    u_board_generator: entity work.board_gen
+        port map (
+            clk              => clk,
+            reset_n          => reset_n,
+            start_generation => start_generation,
+            random_mode      => random_board_gen,
+            lfsr_state       => random_32bit,
+            board_array      => board_array,
+            board_is_valid   => board_is_valid
+        );
+    ----------------
+    --------------------------------------------------
+    -- Linear Feedback Shift Register Generator
+    ------------------------------------------------------------------
+    u_lfsr: entity work.lfsr_generator
+        port map (
+            clk         => clk,
+            reset_n     => reset_n,
+            enable      => '1',
+            seed_load   => '0',
+            seed_in     =>  x"00000000",
+            rand_out    => random_32bit,
+            rand_valid  => random_is_valid
+
         );
 
     ------------------------------------------------------------------

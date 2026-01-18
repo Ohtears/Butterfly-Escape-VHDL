@@ -15,9 +15,6 @@ entity game_fsm is
         turn_right : in  std_logic;
         shoot_p    : in  std_logic;
 
-        -- spiral_path_s : out spiral_path_t;
-        -- path_lookup_s : out path_lookup_t;
-
         game_state : out game_state_t;
         degree     : out integer range -90 to 90;
         score      : out integer range 0 to 99;
@@ -27,14 +24,14 @@ end entity;
 
 architecture rtl of game_fsm is
 
-    signal state      : game_state_t := Init;
-    signal deg_reg    : integer range -90 to 90 := 0;
-    signal score_reg  : integer range 0 to 99 := 0;
-    signal time_reg   : integer range 0 to 99 := 0;
+    signal state               : game_state_t := Init;
+    signal deg_reg             : integer range -90 to 90 := 0;
+    signal score_reg           : integer range 0 to 99 := 0;
+    signal time_reg            : integer range 0 to 99 := 0;
 
     -- 1 Hz timer (50 MHz)
-    signal sec_cnt    : unsigned(25 downto 0) := (others => '0');
-    signal sec_tick   : std_logic := '0';
+    signal sec_cnt             : unsigned(25 downto 0) := (others => '0');
+    signal sec_tick            : std_logic := '0';
 
     signal write_enable_memory : std_logic;
     signal read_enable_memory  : std_logic;
@@ -42,15 +39,15 @@ architecture rtl of game_fsm is
     signal data_bus_memory     : std_logic_vector(7 downto 0);
 
 
-    memory: entity work.data_mem
-        port map (
-            clk  => clk,
-            CS   => '1',
-            WrEN   => write_enable_memory,
-            RdEn => read_enable_memory,         
-            Addr  => address_memory,                        
-            Data => data_bus_memory
-        );
+    -- memory: entity work.data_mem
+    --     port map (
+    --         clk   => clk,
+    --         CS    => '1',
+    --         WrEN  => write_enable_memory,
+    --         RdEn  => read_enable_memory,         
+    --         Addr  => address_memory,                        
+    --         Data  => data_bus_memory
+    --     );
 
 begin
     ------------------------------------------------------------------
@@ -59,8 +56,8 @@ begin
     process(clk, reset_n)
     begin
         if reset_n = '0' then
-            sec_cnt  <= (others => '0');
-            sec_tick <= '0';
+            sec_cnt      <= (others => '0');
+            sec_tick     <= '0';
         elsif rising_edge(clk) then
             if sec_cnt = 49_999_999 then
                 sec_cnt  <= (others => '0');
@@ -76,8 +73,8 @@ begin
     -- FSM + game logic
     ------------------------------------------------------------------
     process(clk, reset_n)
-    variable SPIRAL_PATH : spiral_path_t;
-    variable PATH_LOOKUP : path_lookup_t;
+    variable spiral_path : spiral_path_t;
+    variable path_lookup : path_lookup_t;
     begin
         if reset_n = '0' then
             state     <= Init;
@@ -94,12 +91,12 @@ begin
                     deg_reg   <= 0;
                     score_reg <= 0;
                     time_reg  <= 0;
-                  
+                    
                     if start_p = '1' then
                         state <= Game;
-                        SPIRAL_PATH := generate_spiral_path;
-                        PATH_LOOKUP := generate_path_lookup(SPIRAL_PATH);
-                        
+                        spiral_path := generate_spiral_path;
+                        path_lookup := generate_path_lookup(spiral_path);
+
                     end if;
                     
                     ------------------------------------------------------
