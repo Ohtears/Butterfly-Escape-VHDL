@@ -1,8 +1,8 @@
 import time
 import os
 
-WIDTH = 13
-HEIGHT = 7
+WIDTH = 7
+HEIGHT = 5
 
 x_center = WIDTH // 2
 y_center = HEIGHT - 1

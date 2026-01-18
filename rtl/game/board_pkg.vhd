@@ -3,31 +3,29 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 package board_pkg is
-    constant BOARD_WIDTH  : integer := 13;
-    constant BOARD_HEIGHT : integer := 7;
+    constant BOARD_WIDTH  : integer := 7;
+    constant BOARD_HEIGHT : integer := 5;
     
     -- (0, 0) is at top left.
 
-    -- *************
-    -- *************
-    -- *************
-    -- ***C*********
-    -- *************
-    -- *************
-    -- ******S......
+    -- *******
+    -- *******
+    -- **C****
+    -- *******
+    -- ***S...
 
     -- positions (using 0-indexed coordinates)
-    constant START_X : integer := 6;  -- Column 7 (middle of width 13)
-    constant START_Y : integer := 6;  -- Row 7 (bottom row) 
-    constant END_X   : integer := 3;  -- Column 4 (center of spiral)
-    constant END_Y   : integer := 3;  -- Row 4 (center of spiral)
+    constant START_X : integer := 3;  
+    constant START_Y : integer := 4;    
+    constant END_X   : integer := 2;  -- Could be different for random spiral 
+    constant END_Y   : integer := 2;  -- TODO should be calculated rather than a constant decl.
     
-    constant MAX_PATH_LENGTH : integer := 85;  -- Total positions in spiral (need to compute this in the future)
+    constant MAX_PATH_LENGTH : integer := 32;  -- TODO Total positions in spiral (need to compute this in the future)
     constant PATH_INVALID    : integer := -1;
     
     type position_t is record
-        x : integer range 0 to BOARD_WIDTH-1;
-        y : integer range 0 to BOARD_HEIGHT-1;
+        x : integer range -1 to BOARD_WIDTH  - 1;
+        y : integer range -1 to BOARD_HEIGHT - 1;
     end record;
     
     -- Spiral path array (index 0 = start, index 85 = end)
@@ -37,7 +35,7 @@ package board_pkg is
     type ball_array_t is array (0 to MAX_PATH_LENGTH-1) of std_logic;
     
     -- Reverse lookup table: given (y, x) position, get path index
-    type path_lookup_t is array (0 to BOARD_HEIGHT-1, 0 to BOARD_WIDTH-1) of integer 
+    type path_lookup_t is array (PATH_INVALID to BOARD_HEIGHT-1, PATH_INVALID to BOARD_WIDTH-1) of integer 
         range PATH_INVALID to MAX_PATH_LENGTH-1;
     
     -- Ball colors
@@ -52,7 +50,8 @@ package board_pkg is
     function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean;
     function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer;
     function color_to_rgb(c : color_t) return std_logic_vector;  -- 12-bit RGB
-    
+    function spiral_path_length(PATH_LOOKUP : path_lookup_t) return integer;
+
 end package board_pkg;
 
 package body board_pkg is
@@ -113,14 +112,6 @@ package body board_pkg is
         
         return path;
     end function;
-    
-    impure function generate_ball_array(path: spiral_path_t) return ball_array_t is
-        variable ball_array : ball_array_t;
-    begin
-        
-
-    end function
-
 
     impure function generate_path_lookup(path : spiral_path_t) return path_lookup_t is
         variable lookup : path_lookup_t;
@@ -138,6 +129,22 @@ package body board_pkg is
         end loop;
         
         return lookup;
+    end function;
+
+    function spiral_path_length(PATH_LOOKUP: path_lookup_t) return integer is
+        variable length: integer := 0;
+        variable path_at_pos : integer;
+    begin
+        length := 0;
+        for row in 0 to BOARD_HEIGHT-1 loop
+            for col in 0 to BOARD_WIDTH-1 loop
+                path_at_pos := PATH_LOOKUP(row, col);                
+                if path_at_pos /= PATH_INVALID then
+                    length := length + 1;
+                end if;
+            end loop;
+        end loop;
+        return length;
     end function;
 
     function is_valid_position(x, y : integer) return boolean is

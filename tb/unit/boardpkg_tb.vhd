@@ -38,7 +38,7 @@ begin
         -- Test 1: Verify starting position
         write(l, string'("TEST 1: Starting Position"));
         writeline(output, l);
-        write(l, string'("Expected: (6, 6)"));
+        write(l, string'("Expected: (3, 4)"));
         writeline(output, l);
         write(l, string'("Actual:   ("));
         write(l, SPIRAL_PATH(0).x);
@@ -58,7 +58,7 @@ begin
         -- Test 2: Verify ending position
         write(l, string'("TEST 2: Ending Position"));
         writeline(output, l);
-        write(l, string'("Expected: (3, 3)"));
+        write(l, string'("Expected: (2, 2)"));
         writeline(output, l);
         write(l, string'("Actual:   ("));
         write(l, SPIRAL_PATH(MAX_PATH_LENGTH-1).x);
