@@ -26,13 +26,17 @@ begin
     process(clk, reset_n)
         variable SPIRAL_PATH       : spiral_path_t;
         variable RND_SPIRAL_PATH   : spiral_path_t;        
+        variable color             : color_t;
+        variable ball              : ball_t;
 
     begin
         SPIRAL_PATH := generate_spiral_path;
+        color := NO_BALL;
+        ball  := (color => color);
 
         if reset_n = '1' then
-            SPIRAL_PATH       := (others => (x => 0, y => 0)); 
-            RND_SPIRAL_PATH   := (others => (x => 0, y => 0)); 
+            SPIRAL_PATH       := (others => (x => 0, y => 0, ball => ball)); 
+            RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => ball)); 
             board_is_valid    <= '0';
 
         elsif rising_edge(clk) then
@@ -42,7 +46,7 @@ begin
                         if lfsr_state(i) = '1' then
                             RND_SPIRAL_PATH(i) := SPIRAL_PATH(i);
                         else
-                            RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID); 
+                            RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID, ball => ball); 
                         end if;
                     end loop;
                     board_array    <= RND_SPIRAL_PATH;

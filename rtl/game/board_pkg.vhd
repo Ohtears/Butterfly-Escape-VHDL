@@ -23,24 +23,27 @@ package board_pkg is
     constant MAX_PATH_LENGTH : integer := 32;  -- TODO Total positions in spiral (need to compute this in the future)
     constant PATH_INVALID    : integer := -1;
     
-    type position_t is record
-        x : integer range -1 to BOARD_WIDTH  - 1;
-        y : integer range -1 to BOARD_HEIGHT - 1;
+    -- Ball colors
+    type color_t is (RED, BLUE, GREEN, YELLOW, PURPLE, NO_BALL);
+
+    type ball_t is record
+        color : color_t;
+    
+    end record;
+
+    -- Ball object
+    type ball_position is record
+        x    : integer range -1 to BOARD_WIDTH  - 1;
+        y    : integer range -1 to BOARD_HEIGHT - 1;
+        ball : ball_t;
     end record;
     
     -- Spiral path array (index 0 = start, index 85 = end)
-    type spiral_path_t is array (0 to MAX_PATH_LENGTH-1) of position_t;
-    
-    -- Ball presence array (index corresponds to path position)
-    type ball_array_t is array (0 to MAX_PATH_LENGTH-1) of std_logic;
+    type spiral_path_t is array (0 to MAX_PATH_LENGTH-1) of ball_position;
     
     -- Reverse lookup table: given (y, x) position, get path index
     type path_lookup_t is array (PATH_INVALID to BOARD_HEIGHT-1, PATH_INVALID to BOARD_WIDTH-1) of integer 
         range PATH_INVALID to MAX_PATH_LENGTH-1;
-    
-    -- Ball colors
-    type color_t is (RED, BLUE, GREEN, YELLOW, PURPLE);
-    type ball_color_array_t is array (0 to MAX_PATH_LENGTH-1) of color_t;
     
     -- Spiral generation function
     impure function generate_spiral_path return spiral_path_t;
@@ -59,46 +62,50 @@ package body board_pkg is
     impure function generate_spiral_path return spiral_path_t is
         variable path : spiral_path_t;
         variable x, y : integer;
+        variable ball : ball_t;
+        variable color: color_t;
         variable left, right, top, bottom : integer;
         variable idx : integer := 0;
     begin
-        x := START_X;
-        y := START_Y;
-        
+        x     := START_X;
+        y     := START_Y;
+        color := NO_BALL;
+        ball  := (color => color);
+
         top := 0;
         left := 0;
         right := BOARD_WIDTH - 1;
         bottom := BOARD_HEIGHT - 1;
         
-        path(idx) := (x => x, y => y);
+        path(idx) := (x => x, y => y, ball => ball);
         idx := idx + 1;
         
         while idx < MAX_PATH_LENGTH loop
             -- Move LEFT along bottom
             while x > left and idx < MAX_PATH_LENGTH loop
                 x := x - 1;
-                path(idx) := (x => x, y => y);
+                path(idx) := (x => x, y => y, ball => ball);
                 idx := idx + 1;
             end loop;
             
             -- Move UP along left
             while y > top and idx < MAX_PATH_LENGTH loop
                 y := y - 1;
-                path(idx) := (x => x, y => y);
+                path(idx) := (x => x, y => y, ball => ball);
                 idx := idx + 1;
             end loop;
             
             -- Move RIGHT along top
             while x < right and idx < MAX_PATH_LENGTH loop
                 x := x + 1;
-                path(idx) := (x => x, y => y);
+                path(idx) := (x => x, y => y, ball => ball);
                 idx := idx + 1;
             end loop;
             
             -- Move DOWN along right (stop before bottom row)
             while y < bottom - 1 and idx < MAX_PATH_LENGTH loop
                 y := y + 1;
-                path(idx) := (x => x, y => y);
+                path(idx) := (x => x, y => y, ball => ball);
                 idx := idx + 1;
             end loop;
             
@@ -172,11 +179,12 @@ package body board_pkg is
         variable rgb : std_logic_vector(11 downto 0);
     begin
         case c is
-            when RED    => rgb := x"F00";
-            when BLUE   => rgb := x"00F";
-            when GREEN  => rgb := x"0F0";
-            when YELLOW => rgb := x"FF0";
-            when PURPLE => rgb := x"F0F";
+            when RED     => rgb := x"F00";
+            when BLUE    => rgb := x"00F";
+            when GREEN   => rgb := x"0F0";
+            when YELLOW  => rgb := x"FF0";
+            when PURPLE  => rgb := x"F0F";
+            when NO_BALL => rgb := x"FFF"; -- ? Probably should be the color of the background 
         end case;
         return rgb;
     end function;

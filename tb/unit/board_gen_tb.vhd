@@ -20,10 +20,10 @@ architecture sim of board_gen_tb is
     signal lfsr_enable : std_logic := '1';
     signal lfsr_out : std_logic_vector(31 downto 0) := (others => '0');
     signal lfsr_valid : std_logic := '0';
-    
+
     -- Board generator signals
     signal random_mode      : std_logic := '0';
-    signal board_array      : spiral_path_t := (others => (x => 0, y => 0));
+    signal board_array      : spiral_path_t := (others => (x => 0, y => 0, ball => (color => NO_BALL)));
     signal start_generation : std_logic := '0';
     signal board_is_valid   : std_logic := '0';
 
