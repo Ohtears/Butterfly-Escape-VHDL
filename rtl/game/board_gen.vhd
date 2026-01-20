@@ -26,37 +26,41 @@ begin
     process(clk, reset_n)
         variable SPIRAL_PATH       : spiral_path_t;
         variable RND_SPIRAL_PATH   : spiral_path_t;        
-        variable color             : color_t;
-        variable ball              : ball_t;
 
     begin
-        SPIRAL_PATH := generate_spiral_path;
-        color := NO_BALL;
-        ball  := (color => color);
+        SPIRAL_PATH       := generate_spiral_path;
+        RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
 
         if reset_n = '1' then
-            SPIRAL_PATH       := (others => (x => 0, y => 0, ball => ball)); 
-            RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => ball)); 
+            SPIRAL_PATH       := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
+            RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
+            board_array       <= (others => (x => 0, y => 0, ball => (color => NO_BALL)));
             board_is_valid    <= '0';
-
+            
         elsif rising_edge(clk) then
+
             if start_generation = '1' then
+
                 if random_mode = '1' then
                     for i in 0 to (MAX_PATH_LENGTH - 1) loop
                         if lfsr_state(i) = '1' then
                             RND_SPIRAL_PATH(i) := SPIRAL_PATH(i);
                         else
-                            RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID, ball => ball); 
+                            RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)); 
                         end if;
                     end loop;
                     board_array    <= RND_SPIRAL_PATH;
                     board_is_valid <= '1';
+
                 else
                     board_array <= SPIRAL_PATH;
                     board_is_valid <= '1';
+
                 end if;
             else
                 board_is_valid <= '0';
+                board_array    <= (others => (x => 0, y => 0, ball => (color => NO_BALL)));
+
             end if;
         end if;
     end process;
