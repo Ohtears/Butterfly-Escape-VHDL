@@ -1,6 +1,8 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use work.lfsr_pkg.all;
+use std.textio.all;       
+use std.env.all;          
 
 entity lfsr_tb is
 end entity lfsr_tb;

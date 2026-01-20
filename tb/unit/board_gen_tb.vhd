@@ -1,10 +1,11 @@
 library ieee;
+use ieee.std_logic_textio.all;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.board_pkg.all;
 use work.lfsr_pkg.all;
 use std.textio.all;
-use ieee.std_logic_textio.all;
+use std.env.all;
 
 entity board_gen_tb is
 end entity board_gen_tb;
@@ -57,15 +58,7 @@ architecture sim of board_gen_tb is
     end component;
     
 begin
-    
-    clk_process: process
-    begin
-        clk <= '0';
-        wait for CLK_PERIOD/2;
-        clk <= '1';
-        wait for CLK_PERIOD/2;
-    end process;
-    
+        
     -- LFSR generator instantiation
     uut_lfsr: lfsr_generator
         port map (
@@ -90,6 +83,15 @@ begin
             board_is_valid   => board_is_valid
 
         );
+
+    -- Clock 
+    clk_process: process
+    begin
+        clk <= '0';
+        wait for CLK_PERIOD/2;
+        clk <= '1';
+        wait for CLK_PERIOD/2;
+    end process;
 
 
     -- Stimulus process
@@ -127,9 +129,9 @@ begin
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
-               ", " & integer'image(board_array(path_length - 1).y) & ")";
-
+        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) & 
+               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
+                
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
         writeline(output, l);
@@ -145,7 +147,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = path_length - 1 then
+                elsif path_at_pos = MAX_PATH_LENGTH -1 then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -186,8 +188,8 @@ begin
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
-               ", " & integer'image(board_array(path_length - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) & 
+               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -204,7 +206,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = path_length -1 then
+                elsif path_at_pos = MAX_PATH_LENGTH -1 then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -215,7 +217,60 @@ begin
         end loop;
         writeline(output, l);       
 
-        wait for CLK_PERIOD * 10;
+        wait for CLK_PERIOD * 2;
+
+        start_generation <= '0';
+
+        -- Test 3: Generate random spiral
+        report "========================================";
+        report "Test 3: Generating random spiral...";
+        report "========================================";
+
+        wait for CLK_PERIOD * 80;
+
+        report "LFSR output: " & to_hstring(lfsr_out); 
+        
+        start_generation <= '1';
+        wait for 1 ns;
+
+        PATH_LOOKUP := generate_path_lookup(board_array);
+        path_length := spiral_path_length(PATH_LOOKUP);
+
+        report "Random spiral generated with length: " & integer'image(path_length);
+        report "(Should be shorter than deterministic due to random gaps)";
+        report "First position: (" & integer'image(board_array(0).x) &
+                              ", " & integer'image(board_array(0).y) &
+        ")";
+        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) &
+               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
+                
+        -- Visual Representation
+        write(l, string'("Visual Grid Representation"));
+        writeline(output, l);
+        write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
+        writeline(output, l);
+        writeline(output, l);
+        
+        for row in 0 to BOARD_HEIGHT-1 loop
+            for col in 0 to BOARD_WIDTH-1 loop
+                path_at_pos := PATH_LOOKUP(row, col);
+                
+                if path_at_pos = PATH_INVALID then
+                    grid(col+1) := '.';
+                elsif path_at_pos = 0 then
+                    grid(col+1) := 'S';  -- Start
+                elsif path_at_pos = MAX_PATH_LENGTH -1 then
+                    grid(col+1) := 'C';  -- Center
+                else
+                    grid(col+1) := '*';  -- Path
+                end if;
+            end loop;
+            write(l, grid);
+            writeline(output, l);
+        end loop;
+        writeline(output, l);       
+
+        wait for CLK_PERIOD * 4;
         std.env.finish;
         
     end process;

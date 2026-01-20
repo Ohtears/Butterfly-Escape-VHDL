@@ -23,43 +23,35 @@ architecture rtl of board_gen is
 
 begin
 
-    process(clk, reset_n)
+    process(start_generation)
         variable SPIRAL_PATH       : spiral_path_t;
         variable RND_SPIRAL_PATH   : spiral_path_t;        
 
     begin
         SPIRAL_PATH       := generate_spiral_path;
         RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
+        board_array       <= (others => (x => 0, y => 0, ball => (color => NO_BALL)));
+        board_is_valid    <= '0';
 
-        if reset_n = '1' then
-            SPIRAL_PATH       := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
-            RND_SPIRAL_PATH   := (others => (x => 0, y => 0, ball => (color => NO_BALL))); 
-            board_array       <= (others => (x => 0, y => 0, ball => (color => NO_BALL)));
-            board_is_valid    <= '0';
-            
-        elsif rising_edge(clk) then
+        if start_generation = '1' then
 
-            if start_generation = '1' then
+            if random_mode = '1' then
+                for i in 0 to (MAX_PATH_LENGTH - 1) loop
+                    if lfsr_state(i) = '1' then
+                        RND_SPIRAL_PATH(i) := SPIRAL_PATH(i);
+                    else
+                        RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)); 
+                    end if;
+                end loop;
+                RND_SPIRAL_PATH(0) := SPIRAL_PATH(0);  -- * Always maintain the start & last position
+                RND_SPIRAL_PATH(MAX_PATH_LENGTH -1) := SPIRAL_PATH(MAX_PATH_LENGTH - 1); -- (3,2 | 2,2)
+                
+                board_array    <= RND_SPIRAL_PATH;
+                board_is_valid <= '1';
 
-                if random_mode = '1' then
-                    for i in 0 to (MAX_PATH_LENGTH - 1) loop
-                        if lfsr_state(i) = '1' then
-                            RND_SPIRAL_PATH(i) := SPIRAL_PATH(i);
-                        else
-                            RND_SPIRAL_PATH(i) := (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)); 
-                        end if;
-                    end loop;
-                    board_array    <= RND_SPIRAL_PATH;
-                    board_is_valid <= '1';
-
-                else
-                    board_array <= SPIRAL_PATH;
-                    board_is_valid <= '1';
-
-                end if;
             else
-                board_is_valid <= '0';
-                board_array    <= (others => (x => 0, y => 0, ball => (color => NO_BALL)));
+                board_array <= SPIRAL_PATH;
+                board_is_valid <= '1';
 
             end if;
         end if;
