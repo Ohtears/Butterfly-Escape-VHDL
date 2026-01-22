@@ -35,16 +35,19 @@ end entity;
 architecture rtl of butterfly_escape is
 
     -- Signals to connect submodules
-    signal game_state_sig   : game_state_t;
-    signal degree_sig       : integer range -90 to 90;
-    signal score_sig        : integer range 0 to 99;
-    signal time_sig         : integer range 0 to 99;
+    signal degree_sig          : integer range -90 to 90;
+    signal score_sig           : integer range 0 to 99;
+    signal time_sig            : integer range 0 to 99;
+    signal game_state_sig      : game_state_t;
 
-    signal random_32bit     : std_logic_vector(31 downto 0);
-    signal random_is_valid  : std_logic;
-    signal board_array      : spiral_path_t;
-    signal start_generation : std_logic;
-    signal board_is_valid   : std_logic;
+    signal random_32bit        : std_logic_vector(31 downto 0);
+    signal board_array         : spiral_path_t;
+    signal shifted_board_array : spiral_path_t;
+    signal random_is_valid     : std_logic;
+    signal start_generation    : std_logic;
+    signal board_is_valid      : std_logic;
+    
+    signal lose_condition      : std_logic;
 
 begin
 
@@ -53,16 +56,18 @@ begin
     ------------------------------------------------------------------
     u_game_fsm: entity work.game_fsm
         port map (
-            clk        => clk,
-            reset_n    => reset_n,
-            start_p    => start_p,
-            turn_left  => turn_left,
-            turn_right => turn_right,
-            shoot_p    => shoot_p,
-            game_state => game_state_sig,
-            degree     => degree_sig,
-            score      => score_sig,
-            time_sec   => time_sig
+            clk             => clk,
+            reset_n         => reset_n,
+            start_p         => start_p,
+            turn_left       => turn_left,
+            turn_right      => turn_right,
+            shoot_p         => shoot_p,
+            game_state      => game_state_sig,
+            degree          => degree_sig,
+            score           => score_sig,
+            time_sec        => time_sig,
+            lose_condition  => lose_condition
+
         );
 
     ------------------------------------------------------------------
@@ -78,6 +83,22 @@ begin
             board_array      => board_array,
             board_is_valid   => board_is_valid
         );
+
+    ------------------------------------------------------------------
+    -- Ball Shift Finite State Machine
+    ------------------------------------------------------------------
+    u_ball_shift: entity work.ball_shift_fsm
+        port map (
+            clk                 => clk,
+            reset_n             => reset_n,
+            board_array         => board_array,
+            board_gen_is_valid  => board_is_valid, 
+            game_state          => game_state_sig,
+            lfsr_state          => random_32bit,
+            new_board_array     => shifted_board_array,
+            lose_condition      => lose_condition
+        );
+    
     ----------------
     --------------------------------------------------
     -- Linear Feedback Shift Register Generator

@@ -7,18 +7,20 @@ use work.board_pkg.all;
 
 entity game_fsm is
     port (
-        clk        : in  std_logic;
-        reset_n    : in  std_logic;
+        clk             : in  std_logic;
+        reset_n         : in  std_logic;
 
-        start_p    : in  std_logic;
-        turn_left  : in  std_logic;
-        turn_right : in  std_logic;
-        shoot_p    : in  std_logic;
+        start_p         : in  std_logic;
+        turn_left       : in  std_logic;
+        turn_right      : in  std_logic;
+        shoot_p         : in  std_logic;
 
-        game_state : out game_state_t;
-        degree     : out integer range -90 to 90;
-        score      : out integer range 0 to 99; --probably should be an input
-        time_sec   : out integer range 0 to 99
+        lose_condition  : in std_logic;
+
+        game_state      : out game_state_t;
+        degree          : out integer range -90 to 90;
+        score           : out integer range 0 to 99; --probably should be an input
+        time_sec        : out integer range 0 to 99
     );
 end entity;
 
@@ -71,21 +73,19 @@ begin
         end if;
     end process;
     
-    fsm_process: process(state, start_p)
+    fsm_process: process(state, start_p, lose_condition)
     begin
         NEXT_STATE <= state;
         case state is
             when Init => 
-                
+        
                 if start_p = '1' then
                     NEXT_STATE <= Game;
                 end if;
 
             when Game => 
 
-                if score_reg >= 10 then
-                    NEXT_STATE <= Win;
-                elsif time_reg >= 10 then
+                if lose_condition = '1' then
                     NEXT_STATE <= Lose;
                 else 
                     NEXT_STATE <= Game;
@@ -101,7 +101,7 @@ begin
                 NEXT_STATE <= Init;
         end case;
     end process;
-    
+
     -- process(clk, reset_n)
 
     -- begin

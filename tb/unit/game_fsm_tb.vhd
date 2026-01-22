@@ -27,6 +27,7 @@ architecture rtl of game_fsm_tb is
     signal degree              : integer range -90 to 90;
     signal score               : integer range 0 to 99;
     signal time_sec            : integer range 0 to 99;
+    signal lose_condition      : std_logic;
 
     component game_fsm is
         port (
@@ -39,7 +40,9 @@ architecture rtl of game_fsm_tb is
             game_state       : out game_state_t;
             degree           : out integer range -90 to 90;
             score            : out integer range 0 to 99; 
-            time_sec         : out integer range 0 to 99
+            time_sec         : out integer range 0 to 99;
+            lose_condition   : in std_logic
+
         );
     
     end component;
@@ -58,7 +61,9 @@ begin
             game_state          => game_state,
             degree              => degree,
             score               => score,
-            time_sec            => time_sec
+            time_sec            => time_sec,
+            lose_condition      => lose_condition
+
         );
 
     -- Clock 
@@ -87,6 +92,11 @@ begin
         wait for CLK_PERIOD * 2;
 
         wait for 20 ms;
+
+        lose_condition <= '1';
+
+        wait for CLK_PERIOD * 10;
+
         std.env.finish;
 
     end process;
