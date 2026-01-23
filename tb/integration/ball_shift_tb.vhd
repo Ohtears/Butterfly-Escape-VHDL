@@ -46,9 +46,10 @@ architecture testbench of ball_shift_tb is
     -- Ball shift FSM signals
     signal new_board_array : spiral_path_t;
     signal lose_condition  : std_logic;
+    signal spawn_trigger   : std_logic;
 
     -- Timer for ball spawns
-    constant SPAWN_RATE_MS     : integer := 2; -- ? Using a low number for testing
+    constant SPAWN_RATE_MS     : integer := 1; -- ? Using a low number for testing
 
     -- Helper procedures
 
@@ -119,7 +120,8 @@ architecture testbench of ball_shift_tb is
         new_board_array     : out spiral_path_t;
         clk                 : in std_logic;
         reset_n             : in std_logic;
-        lose_condition      : out std_logic
+        lose_condition      : out std_logic;
+        spawn_trigger       : out std_logic
     );
 
     end component;
@@ -167,7 +169,8 @@ architecture testbench of ball_shift_tb is
             game_state          => game_state,
             lfsr_state          => lfsr_out,
             new_board_array     => new_board_array,
-            lose_condition      => lose_condition
+            lose_condition      => lose_condition,
+            spawn_trigger       => spawn_trigger
         );
 
     -- LFSR generator instantiation
@@ -235,8 +238,9 @@ architecture testbench of ball_shift_tb is
 
         -- Test 1: Spawning & Shifting mechanism
         report "========================================";
-        report "Test 1: Spawning & Shifting mechanism in ";
-        report       "normal deterministic mode...";
+        report "Test 1: Spawning & Shifting mechanism in";
+        report "      normal deterministic mode...      ";
+        report  "            Game Number 1              ";
         report "========================================";
         
         random_mode <= '0'; -- ! Edge case: We don't detect start_game at clock's rising_edge
@@ -248,13 +252,95 @@ architecture testbench of ball_shift_tb is
 
         print_visual_board;
 
-        for i in 1 to 100 loop     
-            wait for CLK_PERIOD * 150000;
+        for i in 1 to 100 loop 
+            wait until spawn_trigger = '1' or lose_condition = '1';
             print_visual_board;
+
+            if lose_condition = '1' then
+                report "========================================";
+                report "              Game Lost                 ";
+                report "========================================";  
+                exit;
+            end if;
+
         end loop;
 
-        std.env.finish;
+        wait for CLK_PERIOD * 2;
+
+        -- Test 1: Spawning & Shifting mechanism
+        report "========================================";
+        report "Test 2: Spawning & Shifting mechanism in";
+        report "      normal deterministic mode...      ";
+        report  "            Game Number 2              ";
+        report "========================================";
         
+        reset_n <= '1';
+        wait for CLK_PERIOD * 2;
+
+        reset_n <= '0';
+        wait for CLK_PERIOD * 2;
+        start_game <= '1';
+        
+        wait for CLK_PERIOD * 1.5;
+
+        start_game <= '0';
+
+        print_visual_board;
+
+        for i in 1 to 100 loop 
+            wait until spawn_trigger = '1' or lose_condition = '1';
+            print_visual_board;
+
+            if lose_condition = '1' then
+                report "========================================";
+                report "              Game Lost                 ";
+                report "========================================";  
+                exit;
+            end if;
+
+        end loop;
+
+        wait for CLK_PERIOD * 2;
+
+
+        -- Test 3: Spawning & Shifting mechanism
+        report "========================================";
+        report "Test 3: Spawning & Shifting mechanism in";
+        report "             Random mode...      ";
+        report  "            Game Number 3              ";
+        report "========================================";
+        
+        reset_n <= '1';
+        wait for CLK_PERIOD * 2;
+
+        reset_n <= '0';
+        wait for CLK_PERIOD * 2;
+
+        random_mode <= '1';
+        wait for CLK_PERIOD * 3;
+
+        start_game <= '1';
+        wait for CLK_PERIOD * 2;
+
+        start_game <= '0';
+        print_visual_board;
+
+        for i in 1 to 100 loop 
+            wait until spawn_trigger = '1' or lose_condition = '1';
+            print_visual_board;
+
+            if lose_condition = '1' then
+                report "========================================";
+                report "              Game Lost                 ";
+                report "========================================";  
+                exit;
+            end if;
+        end loop;
+
+        wait for CLK_PERIOD * 2;
+
+        std.env.finish;
+
     end process;
     
 end architecture;

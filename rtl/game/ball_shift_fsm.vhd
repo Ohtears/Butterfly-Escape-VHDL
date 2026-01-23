@@ -18,14 +18,15 @@ entity ball_shift_fsm is
         lfsr_state          : in std_logic_vector(31 downto 0);
 
         new_board_array     : out spiral_path_t;
-        lose_condition      : out std_logic
+        lose_condition      : out std_logic;
+        spawn_trigger       : out std_logic -- ? added this out for testing and visual purposes
     );
 end ball_shift_fsm;
 
 architecture rtl of ball_shift_fsm is
 
     signal spawn_counter   : integer;
-    signal spawn_trigger   : std_logic;
+    signal spawn_trigger_s : std_logic;
     signal spawn_color     : color_t;  -- Random color for spawned ball
     
     type ball_op_state_t is (IDLE, QUEUE, SPAWNING_AND_SHIFTING, DUMMY);
@@ -34,6 +35,7 @@ architecture rtl of ball_shift_fsm is
 
     signal shifted_board_array : spiral_path_t;
     signal end_position_filled : std_logic;
+    signal length_board_array  : integer range 1 to 32;
 
 begin
     -- end game condition
@@ -60,18 +62,18 @@ begin
         variable cycles_per_spawn : integer;
     begin
         if reset_n = '1' then
-            spawn_counter <= 0;
-            spawn_trigger <= '0';
+            spawn_counter   <= 0;
+            spawn_trigger_s <= '0';
         elsif rising_edge(clk) then
-            spawn_trigger <= '0';
+            spawn_trigger_s <= '0';
             
             if game_state = Game then
                 -- Avoid overflow: divide first, then multiply
                 cycles_per_spawn := (50_000_000 / 1000) * SPAWN_RATE_MS; -- ?should be 10e8
                 
                 if spawn_counter >= cycles_per_spawn - 1 then
-                    spawn_counter <= 0;
-                    spawn_trigger <= '1';
+                    spawn_counter   <= 0;
+                    spawn_trigger_s <= '1';
                 else
                     spawn_counter <= spawn_counter + 1;
                 end if;
@@ -81,7 +83,7 @@ begin
         end if;
     end process;
 
-    fsm_change_process: process(ball_state, game_state, spawn_trigger)
+    fsm_change_process: process(ball_state, game_state, spawn_trigger_s)
     begin
         
         NEXT_STATE <= IDLE;
@@ -94,7 +96,7 @@ begin
                     NEXT_STATE     <= QUEUE;
                 
                 when QUEUE => 
-                    if spawn_trigger = '1' then
+                    if spawn_trigger_s = '1' then
                         NEXT_STATE <= SPAWNING_AND_SHIFTING;
                     else 
                         NEXT_STATE <= QUEUE;
@@ -112,10 +114,12 @@ begin
     fsm_clk_process: process(clk, reset_n)
         variable temp_ball_pos  : spiral_path_t;
     begin
-        temp_ball_pos  := (others => (x => 0, y => 0, ball => (color => NO_BALL)));
+        temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
 
         if reset_n = '1' then
             ball_state <= IDLE;
+            length_board_array <= 1;
+            shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
 
         elsif rising_edge(clk) then
             ball_state <= NEXT_STATE;
@@ -125,32 +129,44 @@ begin
                 case ball_state is 
 
                     when SPAWNING_AND_SHIFTING => 
-                        temp_ball_pos(0) := (x => 3, y => 4, ball => (color => spawn_color)); -- spawning position (3, 4)
                         
+                        temp_ball_pos(MAX_PATH_LENGTH - length_board_array) := (x => 3, y => 4, ball => (color => spawn_color));
+                        -- ? spawning position (3, 4) is always at MAX_PATH_LENGTH - len(board) in both deterministic & random 
+
                         for i in MAX_PATH_LENGTH - 1 downto 1 loop
 
-                            temp_ball_pos(i).x  := shifted_board_array(i).x; --first copy the x,y values 
-                            temp_ball_pos(i).y  := shifted_board_array(i).y;
-                            
-                            if shifted_board_array(i-1).ball.color /= NO_BALL then
-                                temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
+                            if  i >= (MAX_PATH_LENGTH - length_board_array + 1) then -- * using if statement here becasue 
+                                                                                     -- * Synthesizer can't deal with dynamic loops
+                            -- ! This if statement creates a lot of unnessecary decoders due to the length being dynamic
+
+                                temp_ball_pos(i).x  := shifted_board_array(i).x; --first copy the x,y values 
+                                temp_ball_pos(i).y  := shifted_board_array(i).y;
+                                
+                                if shifted_board_array(i-1).ball.color /= NO_BALL then
+                                    temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
                               
+                                end if;
+                            else 
+                                temp_ball_pos(i - 1) := (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL));
                             end if;
                         end loop;
                         
                         shifted_board_array   <= temp_ball_pos;
-                        temp_ball_pos         := (others => (x => 0, y => 0, ball => (color => NO_BALL)));        
+                        temp_ball_pos         := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));        
 
                     when others => 
                         shifted_board_array <= shifted_board_array;
                 end case; 
                 
             elsif board_gen_is_valid = '1' then
-                shifted_board_array <= board_array; -- * We get the intial board_array as an input then we register it.
+                shifted_board_array <= sort_board_array(board_array); 
+                length_board_array  <= spiral_path_length(board_array);
+                -- * We get the intial board_array as an input then we register it. (we also sort it for random spirals)
             end if;
         end if;
     end process;
 
     new_board_array <= shifted_board_array;
+    spawn_trigger   <= spawn_trigger_s;
 
 end architecture;

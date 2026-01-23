@@ -48,6 +48,7 @@ architecture rtl of butterfly_escape is
     signal board_is_valid      : std_logic;
     
     signal lose_condition      : std_logic;
+    signal spawn_trigger       : std_logic;
 
 begin
 
@@ -96,7 +97,8 @@ begin
             game_state          => game_state_sig,
             lfsr_state          => random_32bit,
             new_board_array     => shifted_board_array,
-            lose_condition      => lose_condition
+            lose_condition      => lose_condition,
+            spawn_trigger       => spawn_trigger
         );
     
     ----------------

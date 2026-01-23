@@ -65,9 +65,9 @@ begin
     begin
         if reset_n = '1' then
             state     <= Init;
-            deg_reg   <= 0;
-            score_reg <= 0;
-            time_reg  <= 0;
+            -- deg_reg   <= 0;
+            -- score_reg <= 0;
+            -- time_reg  <= 0;
         elsif rising_edge(clk) then
             state <= NEXT_STATE;
         end if;
@@ -175,8 +175,8 @@ begin
     -- Outputs
     ------------------------------------------------------------------
     game_state <= state;
-    degree     <= deg_reg;
-    score      <= score_reg;
-    time_sec   <= time_reg;
+    -- degree     <= deg_reg;
+    -- score      <= score_reg;
+    -- time_sec   <= time_reg;
 
 end architecture;

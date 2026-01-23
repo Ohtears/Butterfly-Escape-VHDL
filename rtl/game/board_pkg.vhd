@@ -53,7 +53,10 @@ package board_pkg is
     function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean;
     function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer;
     function color_to_rgb(c : color_t) return std_logic_vector;  -- 12-bit RGB
-    function spiral_path_length(PATH_LOOKUP : path_lookup_t) return integer;
+    function spiral_path_length_bylookup(PATH_LOOKUP : path_lookup_t) return integer;
+    function sort_board_array(board_array : spiral_path_t) return spiral_path_t;
+    function spiral_path_length(board_array : spiral_path_t) return integer;
+
 
 end package board_pkg;
 
@@ -138,8 +141,24 @@ package body board_pkg is
         return lookup;
     end function;
 
-    function spiral_path_length(PATH_LOOKUP: path_lookup_t) return integer is
-        variable length: integer := 0;
+    function sort_board_array(board_array : spiral_path_t) return spiral_path_t is
+        variable counter : integer range -1 to 31;
+        variable temp_board_array : spiral_path_t;
+    begin
+        counter := 31;
+        temp_board_array := (others => (x => -1, y => -1, ball => (color => NO_BALL)));     
+        for i in MAX_PATH_LENGTH -1 downto 0 loop
+            if board_array(i).x /= PATH_INVALID then
+                temp_board_array(counter) := board_array(i);
+                counter := counter - 1; 
+            end if;
+        end loop;
+        return temp_board_array;
+
+    end function;
+
+    function spiral_path_length_bylookup(PATH_LOOKUP: path_lookup_t) return integer is
+        variable length: integer range 0 to 33;
         variable path_at_pos : integer;
     begin
         length := 0;
@@ -152,6 +171,21 @@ package body board_pkg is
             end loop;
         end loop;
         return length;
+        
+    end function;
+
+    function spiral_path_length(board_array : spiral_path_t) return integer is
+        variable length: integer range 0 to 33;
+    begin
+        length := 0;
+        for i in 0 to MAX_PATH_LENGTH -1 loop
+            if board_array(i).x /= PATH_INVALID then
+                length := length + 1;
+            end if;
+        end loop;
+
+        return length;
+        
     end function;
 
     function is_valid_position(x, y : integer) return boolean is
