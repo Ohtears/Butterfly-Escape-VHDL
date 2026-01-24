@@ -50,7 +50,32 @@ architecture rtl of butterfly_escape is
     signal lose_condition      : std_logic;
     signal spawn_trigger       : std_logic;
 
+    signal last_position_index : integer range 2 to 31;
+
+    -- signal ram_we : std_logic;
+    -- signal ram_re : std_logic;
+    -- signal ram_addr : std_logic_vector(4 downto 0);
+    -- signal ram_rdata : std_logic_vector(31 downto 0);
+    -- signal ram_wdata : std_logic_vector(31 downto 0);
+
 begin
+
+    ------------------------------------------------------------------
+    -- Memory
+    ------------------------------------------------------------------
+    -- u_ram: entity work.memory
+    --     generic map (
+    --         AddrWidth =>  5,
+    --         DataWidth => 32
+    --     )
+    --     port map (
+    --         clk       => clk,
+    --         WrEN      => ram_we,
+    --         RdEN      => ram_re,
+    --         Addr      => ram_addr,
+    --         dataout   => ram_rdata,
+    --         datain    => ram_wdata
+    --     );
 
     ------------------------------------------------------------------
     -- Game FSM
@@ -67,6 +92,7 @@ begin
             degree          => degree_sig,
             score           => score_sig,
             time_sec        => time_sig,
+            board_is_valid  => board_is_valid,
             lose_condition  => lose_condition
 
         );
@@ -82,7 +108,10 @@ begin
             random_mode      => random_board_gen,
             lfsr_state       => random_32bit,
             board_array      => board_array,
-            board_is_valid   => board_is_valid
+            game_state       => game_state_sig,
+            board_is_valid   => board_is_valid,
+            last_position    => last_position_index 
+
         );
 
     ------------------------------------------------------------------
@@ -98,7 +127,8 @@ begin
             lfsr_state          => random_32bit,
             new_board_array     => shifted_board_array,
             lose_condition      => lose_condition,
-            spawn_trigger       => spawn_trigger
+            spawn_trigger       => spawn_trigger,
+            last_position_index => last_position_index
         );
     
     ----------------

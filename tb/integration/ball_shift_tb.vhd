@@ -32,6 +32,7 @@ architecture testbench of ball_shift_tb is
     signal random_mode         : std_logic := '0';
     signal board_array         : spiral_path_t := (others => (x => 0, y => 0, ball => (color => NO_BALL)));
     signal board_is_valid      : std_logic := '0';
+    signal last_position_index : integer range 2 to 31;
 
     -- Main Game FSM signals
     signal start_game          : std_logic;
@@ -121,7 +122,8 @@ architecture testbench of ball_shift_tb is
         clk                 : in std_logic;
         reset_n             : in std_logic;
         lose_condition      : out std_logic;
-        spawn_trigger       : out std_logic
+        spawn_trigger       : out std_logic;
+        last_position_index : in integer range 2 to 31
     );
 
     end component;
@@ -134,7 +136,9 @@ architecture testbench of ball_shift_tb is
             random_mode      : in std_logic;  -- '1' for random, '0' for deterministic
             lfsr_state       : in std_logic_vector(31 downto 0);
             board_array      : out spiral_path_t;
-            board_is_valid   : out std_logic
+            game_state       : in game_state_t;
+            board_is_valid   : out std_logic;
+            last_position    : out integer range 2 to 31
 
         );
     end component;
@@ -151,7 +155,8 @@ architecture testbench of ball_shift_tb is
             degree           : out integer range -90 to 90;
             score            : out integer range 0 to 99; 
             time_sec         : out integer range 0 to 99;
-            lose_condition   : in std_logic
+            lose_condition   : in std_logic;
+            board_is_valid   : in std_logic
 
         );
     
@@ -170,7 +175,8 @@ architecture testbench of ball_shift_tb is
             lfsr_state          => lfsr_out,
             new_board_array     => new_board_array,
             lose_condition      => lose_condition,
-            spawn_trigger       => spawn_trigger
+            spawn_trigger       => spawn_trigger,
+            last_position_index => last_position_index
         );
 
     -- LFSR generator instantiation
@@ -194,7 +200,9 @@ architecture testbench of ball_shift_tb is
             lfsr_state          => lfsr_out,
             random_mode         => random_mode,
             board_array         => board_array,
-            board_is_valid      => board_is_valid
+            game_state          => game_state,
+            board_is_valid      => board_is_valid,
+            last_position       => last_position_index
 
         );
     
@@ -211,7 +219,9 @@ architecture testbench of ball_shift_tb is
             degree              => degree,
             score               => score,
             time_sec            => time_sec,
-            lose_condition      => lose_condition
+            lose_condition      => lose_condition,
+            board_is_valid      => board_is_valid
+
 
         );
 
@@ -243,12 +253,16 @@ architecture testbench of ball_shift_tb is
         report  "            Game Number 1              ";
         report "========================================";
         
-        random_mode <= '0'; -- ! Edge case: We don't detect start_game at clock's rising_edge
+        random_mode <= '0'; 
         start_game <= '1';
         
         wait for CLK_PERIOD * 1.5;
 
         start_game <= '0';
+
+        print_visual_board;
+
+        wait for CLK_PERIOD * 40;
 
         print_visual_board;
 
@@ -267,7 +281,7 @@ architecture testbench of ball_shift_tb is
 
         wait for CLK_PERIOD * 2;
 
-        -- Test 1: Spawning & Shifting mechanism
+        -- Test 2: Spawning & Shifting mechanism
         report "========================================";
         report "Test 2: Spawning & Shifting mechanism in";
         report "      normal deterministic mode...      ";

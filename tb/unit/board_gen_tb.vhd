@@ -1,6 +1,7 @@
 library ieee;
 use ieee.std_logic_textio.all;
 use ieee.std_logic_1164.all;
+use work.game_types_pkg.all;
 use ieee.numeric_std.all;
 use work.board_pkg.all;
 use work.lfsr_pkg.all;
@@ -27,6 +28,18 @@ architecture sim of board_gen_tb is
     signal board_array      : spiral_path_t := (others => (x => 0, y => 0, ball => (color => NO_BALL)));
     signal start_generation : std_logic := '0';
     signal board_is_valid   : std_logic := '0';
+    signal lose_condition      : std_logic;
+    signal last_position       : integer range 2 to 31;
+
+    -- Main Game FSM signals
+    signal start_game          : std_logic;
+    signal turn_left           : std_logic; 
+    signal turn_right          : std_logic;
+    signal shoot_p             : std_logic;
+    signal game_state          : game_state_t;
+    signal degree              : integer range -90 to 90;
+    signal score               : integer range 0 to 99;
+    signal time_sec            : integer range 0 to 99;
 
     -- Component declarations
     component lfsr_generator is
@@ -51,14 +64,53 @@ architecture sim of board_gen_tb is
             start_generation : in std_logic;
             random_mode      : in std_logic;  -- '1' for random, '0' for deterministic
             lfsr_state       : in std_logic_vector(31 downto 0);
+            game_state       : in game_state_t;
             board_array      : out spiral_path_t;
-            board_is_valid   : out std_logic
+            board_is_valid   : out std_logic;
+            last_position    : out integer range 2 to 31
 
         );
     end component;
     
+    component game_fsm is
+        port (
+            clk              : in  std_logic;
+            reset_n          : in  std_logic;
+            start_p          : in  std_logic;
+            turn_left        : in  std_logic;
+            turn_right       : in  std_logic;
+            shoot_p          : in  std_logic;
+            game_state       : out game_state_t;
+            degree           : out integer range -90 to 90;
+            score            : out integer range 0 to 99; 
+            time_sec         : out integer range 0 to 99;
+            lose_condition   : in std_logic;
+            board_is_valid   : in std_logic
+
+        );
+    
+    end component;
+
 begin
-        
+
+    -- Main Game FSM instantiation
+    uut_game_fsm: game_fsm
+    port map (
+        clk                 => clk,
+        reset_n             => reset_n,
+        start_p             => start_generation,
+        turn_left           => '0',
+        turn_right          => '0',
+        shoot_p             => '0',
+        game_state          => game_state,
+        degree              => degree,
+        score               => score,
+        time_sec            => time_sec,
+        lose_condition      => lose_condition,
+        board_is_valid      => board_is_valid
+
+    );
+
     -- LFSR generator instantiation
     uut_lfsr: lfsr_generator
         port map (
@@ -80,7 +132,9 @@ begin
             lfsr_state       => lfsr_out,
             random_mode      => random_mode,
             board_array      => board_array,
-            board_is_valid   => board_is_valid
+            board_is_valid   => board_is_valid,
+            game_state       => game_state,
+            last_position    => last_position
 
         );
 
@@ -118,19 +172,23 @@ begin
         report "========================================";
         random_mode <= '0';
         start_generation <= '1';
+        
         wait for CLK_PERIOD * 2;
+        start_generation <= '0';
+
+        wait until board_is_valid = '1';
         
         -- Wait for generation to complete
         
         PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length(PATH_LOOKUP);
+        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
         
         report "Spiral generated with length: " & integer'image(path_length);
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) & 
-               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
+               ", " & integer'image(board_array(path_length - 1).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -147,7 +205,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = MAX_PATH_LENGTH -1 then
+                elsif path_at_pos = path_length - 1 then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -158,13 +216,13 @@ begin
         end loop;
         writeline(output, l);
        
-
-        start_generation <= '0';
         wait for CLK_PERIOD * 2;
 
         reset_n <= '1';
         wait for CLK_PERIOD;
         reset_n <= '0';
+
+        wait for CLK_PERIOD * 3;
 
         -- Test 2: Generate random spiral
         report "========================================";
@@ -172,24 +230,27 @@ begin
         report "========================================";
 
         report "LFSR output: " & to_hstring(lfsr_out); -- should be ACEBAD01. 
-        -- reset_n <= '1';
-        start_generation <= '1';
         random_mode <= '1';
+
+        wait for CLK_PERIOD * 3;
+        start_generation <= '1';
         
-        wait for CLK_PERIOD;
-        
+        wait for CLK_PERIOD * 2;
+
+        wait until board_is_valid;
+
         path_length := 0;
         
         PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length(PATH_LOOKUP);
+        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
 
         report "Random spiral generated with length: " & integer'image(path_length);
         report "(Should be shorter than deterministic due to random gaps)";
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) & 
-               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
+               ", " & integer'image(board_array(path_length - 1).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -206,7 +267,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = MAX_PATH_LENGTH -1 then
+                elsif path_at_pos = path_length - 1 then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -217,32 +278,35 @@ begin
         end loop;
         writeline(output, l);       
 
-        wait for CLK_PERIOD * 2;
-
-        start_generation <= '0';
-
         -- Test 3: Generate random spiral
         report "========================================";
         report "Test 3: Generating random spiral...";
         report "========================================";
 
-        wait for CLK_PERIOD * 80;
+        reset_n <= '1';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '0';
+
+        wait for CLK_PERIOD * 10;
 
         report "LFSR output: " & to_hstring(lfsr_out); 
         
         start_generation <= '1';
         wait for 1 ns;
+        start_generation <= '0';
+
+        wait until board_is_valid = '1';
 
         PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length(PATH_LOOKUP);
+        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
 
         report "Random spiral generated with length: " & integer'image(path_length);
         report "(Should be shorter than deterministic due to random gaps)";
         report "First position: (" & integer'image(board_array(0).x) &
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(MAX_PATH_LENGTH - 1).x) &
-               ", " & integer'image(board_array(MAX_PATH_LENGTH - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(path_length - 1).x) &
+               ", " & integer'image(board_array(path_length - 1).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -259,7 +323,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = MAX_PATH_LENGTH -1 then
+                elsif path_at_pos = path_length -1 then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path

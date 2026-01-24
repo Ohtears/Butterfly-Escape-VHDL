@@ -28,6 +28,7 @@ architecture rtl of game_fsm_tb is
     signal score               : integer range 0 to 99;
     signal time_sec            : integer range 0 to 99;
     signal lose_condition      : std_logic;
+    signal board_is_valid      : std_logic;
 
     component game_fsm is
         port (
@@ -41,7 +42,8 @@ architecture rtl of game_fsm_tb is
             degree           : out integer range -90 to 90;
             score            : out integer range 0 to 99; 
             time_sec         : out integer range 0 to 99;
-            lose_condition   : in std_logic
+            lose_condition   : in std_logic;
+            board_is_valid   : in std_logic
 
         );
     
@@ -62,7 +64,8 @@ begin
             degree              => degree,
             score               => score,
             time_sec            => time_sec,
-            lose_condition      => lose_condition
+            lose_condition      => lose_condition,
+            board_is_valid      => board_is_valid
 
         );
 
@@ -88,7 +91,7 @@ begin
 
         wait for CLK_PERIOD * 5;
 
-        start_game <= '1';
+        board_is_valid <= '1';
         wait for CLK_PERIOD * 2;
 
         wait for 20 ms;

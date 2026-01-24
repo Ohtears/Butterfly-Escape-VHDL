@@ -17,10 +17,8 @@ package board_pkg is
     -- positions (using 0-indexed coordinates)
     constant START_X : integer := 3;  
     constant START_Y : integer := 4;    
-    constant END_X   : integer := 2;  -- Could be different for random spiral 
-    constant END_Y   : integer := 2;  -- TODO should be calculated rather than a constant decl.
-    
-    constant MAX_PATH_LENGTH : integer := 32;  -- TODO Total positions in spiral (need to compute this in the future)
+
+    constant MAX_PATH_LENGTH : integer := 32; 
     constant PATH_INVALID    : integer := -1;
     
     -- Ball colors
@@ -49,13 +47,14 @@ package board_pkg is
     impure function generate_spiral_path return spiral_path_t;
     impure function generate_path_lookup(path : spiral_path_t) return path_lookup_t;
 
+    -- Helper functions
     function is_valid_position(x, y : integer) return boolean;
     function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean;
     function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer;
     function color_to_rgb(c : color_t) return std_logic_vector;  -- 12-bit RGB
-    function spiral_path_length_bylookup(PATH_LOOKUP : path_lookup_t) return integer;
-    function sort_board_array(board_array : spiral_path_t) return spiral_path_t;
-    function spiral_path_length(board_array : spiral_path_t) return integer;
+    function spiral_path_length_bylookup(PATH_LOOKUP : path_lookup_t) return integer; -- ! DEPRICATED (we know it in the new board_gen)
+    function sort_board_array(board_array : spiral_path_t) return spiral_path_t; -- ! DEPRICATED (extremely inefficent for rnd boards)
+    function spiral_path_length(board_array : spiral_path_t) return integer; -- ! DEPRICATED (we know it in the new board_gen)
 
 
 end package board_pkg;
@@ -141,16 +140,19 @@ package body board_pkg is
         return lookup;
     end function;
 
-    function sort_board_array(board_array : spiral_path_t) return spiral_path_t is
-        variable counter : integer range -1 to 31;
+    function sort_board_array(board_array : spiral_path_t) return spiral_path_t is -- ! Depricated
+
+    -- ! Due to how the synthesis tool builds a massive network of 32x32 multiplexers, i have decided to depricate this func
+
+        variable counter : integer range 0 to 32;
         variable temp_board_array : spiral_path_t;
     begin
-        counter := 31;
-        temp_board_array := (others => (x => -1, y => -1, ball => (color => NO_BALL)));     
-        for i in MAX_PATH_LENGTH -1 downto 0 loop
+        counter := 0;
+        temp_board_array := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));     
+        for i in 0 to MAX_PATH_LENGTH - 1 loop
             if board_array(i).x /= PATH_INVALID then
                 temp_board_array(counter) := board_array(i);
-                counter := counter - 1; 
+                counter := counter + 1; 
             end if;
         end loop;
         return temp_board_array;

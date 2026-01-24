@@ -1,8 +1,8 @@
 library ieee;
 use ieee.std_logic_1164.all;
-use work.board_pkg.all;
 use work.game_types_pkg.all;
 use ieee.numeric_std.all;
+use work.board_pkg.all;
 
 
 entity ball_shift_fsm is
@@ -16,6 +16,7 @@ entity ball_shift_fsm is
         board_gen_is_valid  : in std_logic;
         game_state          : in game_state_t;
         lfsr_state          : in std_logic_vector(31 downto 0);
+        last_position_index : in integer range 2 to 31;
 
         new_board_array     : out spiral_path_t;
         lose_condition      : out std_logic;
@@ -35,13 +36,13 @@ architecture rtl of ball_shift_fsm is
 
     signal shifted_board_array : spiral_path_t;
     signal end_position_filled : std_logic;
-    signal length_board_array  : integer range 1 to 32;
+    
 
 begin
+    
     -- end game condition
-    end_position_filled <= '1' when shifted_board_array(MAX_PATH_LENGTH - 1).ball.color /= NO_BALL else '0';
+    end_position_filled <= '1' when shifted_board_array(last_position_index).ball.color /= NO_BALL else '0';
     lose_condition      <= end_position_filled when game_state = Game else '0';
-
 
     -- Convert LFSR to color (0-4 maps to 5 colors)
     ball_color_rnd: process(lfsr_state)
@@ -83,18 +84,22 @@ begin
         end if;
     end process;
 
-    fsm_change_process: process(ball_state, game_state, spawn_trigger_s)
+    fsm_change_process: process(ball_state, board_gen_is_valid, game_state, spawn_trigger_s)
     begin
         
-        NEXT_STATE <= IDLE;
+        NEXT_STATE <= ball_state;
 
         if game_state = Game then
 
             case ball_state is
                 
                 when IDLE => 
-                    NEXT_STATE     <= QUEUE;
-                
+                    if board_gen_is_valid = '1' then
+                        NEXT_STATE <= QUEUE;
+                    else 
+                        NEXT_STATE <= IDLE;
+                    end if;
+
                 when QUEUE => 
                     if spawn_trigger_s = '1' then
                         NEXT_STATE <= SPAWNING_AND_SHIFTING;
@@ -108,6 +113,8 @@ begin
                 when others => 
                     NEXT_STATE     <= IDLE;
             end case;
+        else 
+            NEXT_STATE <= IDLE;
         end if;
     end process;
 
@@ -118,7 +125,6 @@ begin
 
         if reset_n = '1' then
             ball_state <= IDLE;
-            length_board_array <= 1;
             shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
 
         elsif rising_edge(clk) then
@@ -126,42 +132,38 @@ begin
 
             if game_state = Game then -- * a feedback loop is created after the board_array is inserted as an input
 
-                case ball_state is 
+                case NEXT_STATE is 
 
                     when SPAWNING_AND_SHIFTING => 
                         
-                        temp_ball_pos(MAX_PATH_LENGTH - length_board_array) := (x => 3, y => 4, ball => (color => spawn_color));
-                        -- ? spawning position (3, 4) is always at MAX_PATH_LENGTH - len(board) in both deterministic & random 
+                        temp_ball_pos(0) := (x => 3, y => 4, ball => (color => spawn_color));
+                        -- ? spawning position (3, 4) is always at index 0 at both deterministic & random 
 
                         for i in MAX_PATH_LENGTH - 1 downto 1 loop
-
-                            if  i >= (MAX_PATH_LENGTH - length_board_array + 1) then -- * using if statement here becasue 
-                                                                                     -- * Synthesizer can't deal with dynamic loops
-                            -- ! This if statement creates a lot of unnessecary decoders due to the length being dynamic
-
-                                temp_ball_pos(i).x  := shifted_board_array(i).x; --first copy the x,y values 
-                                temp_ball_pos(i).y  := shifted_board_array(i).y;
-                                
-                                if shifted_board_array(i-1).ball.color /= NO_BALL then
-                                    temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
-                              
-                                end if;
-                            else 
-                                temp_ball_pos(i - 1) := (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL));
-                            end if;
-                        end loop;
-                        
-                        shifted_board_array   <= temp_ball_pos;
-                        temp_ball_pos         := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));        
-
-                    when others => 
-                        shifted_board_array <= shifted_board_array;
-                end case; 
+                            
+                            temp_ball_pos(i).x  := shifted_board_array(i).x; --first copy the x,y values 
+                            temp_ball_pos(i).y  := shifted_board_array(i).y;
                 
-            elsif board_gen_is_valid = '1' then
-                shifted_board_array <= sort_board_array(board_array); 
-                length_board_array  <= spiral_path_length(board_array);
-                -- * We get the intial board_array as an input then we register it. (we also sort it for random spirals)
+                            temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
+                        end loop;
+
+                        shifted_board_array   <= temp_ball_pos;
+                        temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+
+
+                    when QUEUE =>
+                        shifted_board_array <= shifted_board_array;
+
+                    when others =>
+                        shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+
+                end case;
+
+            elsif board_gen_is_valid = '1' then 
+                shifted_board_array <= board_array; -- * We get the intial board_array as an input then we register it.
+
+            else
+                shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
             end if;
         end if;
     end process;

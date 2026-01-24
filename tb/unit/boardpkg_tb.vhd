@@ -7,6 +7,11 @@ use ieee.std_logic_textio.all;
 library work;
 use work.board_pkg.all;
 
+-- ! ----------------------------------------
+-- ! Depricated Test (no longer maintained) |
+-- ! ----------------------------------------
+
+
 entity boardpkg_tb is
 end entity boardpkg_tb;
 

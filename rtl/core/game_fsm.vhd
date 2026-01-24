@@ -16,6 +16,7 @@ entity game_fsm is
         shoot_p         : in  std_logic;
 
         lose_condition  : in std_logic;
+        board_is_valid  : in std_logic;
 
         game_state      : out game_state_t;
         degree          : out integer range -90 to 90;
@@ -73,18 +74,20 @@ begin
         end if;
     end process;
     
-    fsm_process: process(state, start_p, lose_condition)
+    fsm_process: process(state, lose_condition, board_is_valid)
     begin
         NEXT_STATE <= state;
+
         case state is
             when Init => 
         
-                if start_p = '1' then
+                if board_is_valid = '1' then
                     NEXT_STATE <= Game;
+                else 
+                    NEXT_STATE <= Init;
                 end if;
 
             when Game => 
-
                 if lose_condition = '1' then
                     NEXT_STATE <= Lose;
                 else 
