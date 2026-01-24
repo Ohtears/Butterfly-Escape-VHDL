@@ -150,7 +150,6 @@ begin
 
     -- Stimulus process
     stim_proc: process
-        variable path_length    : integer;
         variable PATH_LOOKUP : path_lookup_t;
         variable l : line;
         variable grid : string(1 to BOARD_WIDTH);
@@ -172,23 +171,22 @@ begin
         report "========================================";
         random_mode <= '0';
         start_generation <= '1';
-        
-        wait for CLK_PERIOD * 2;
-        start_generation <= '0';
+        -- wait for 1 ns;        
+        -- start_generation <= '0';
 
         wait until board_is_valid = '1';
-        
+
+        start_generation <= '0';
         -- Wait for generation to complete
         
         PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
         
-        report "Spiral generated with length: " & integer'image(path_length);
+        report "Spiral generated with length: " & integer'image(last_position + 1);
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
-               ", " & integer'image(board_array(path_length - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(last_position).x) & 
+               ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -205,7 +203,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = path_length - 1 then
+                elsif path_at_pos = last_position then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -222,8 +220,6 @@ begin
         wait for CLK_PERIOD;
         reset_n <= '0';
 
-        wait for CLK_PERIOD * 3;
-
         -- Test 2: Generate random spiral
         report "========================================";
         report "Test 2: Generating random spiral...";
@@ -235,22 +231,19 @@ begin
         wait for CLK_PERIOD * 3;
         start_generation <= '1';
         
-        wait for CLK_PERIOD * 2;
-
         wait until board_is_valid;
 
-        path_length := 0;
-        
-        PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
+        start_generation <= '0';
 
-        report "Random spiral generated with length: " & integer'image(path_length);
+        PATH_LOOKUP := generate_path_lookup(board_array);
+
+        report "Random spiral generated with length: " & integer'image(last_position + 1);
         report "(Should be shorter than deterministic due to random gaps)";
         report "First position: (" & integer'image(board_array(0).x) & 
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(path_length - 1).x) & 
-               ", " & integer'image(board_array(path_length - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(last_position).x) & 
+               ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -267,7 +260,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = path_length - 1 then
+                elsif path_at_pos = last_position then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
@@ -292,21 +285,19 @@ begin
         report "LFSR output: " & to_hstring(lfsr_out); 
         
         start_generation <= '1';
-        wait for 1 ns;
+        
+        wait until board_is_valid = '1';
         start_generation <= '0';
 
-        wait until board_is_valid = '1';
-
         PATH_LOOKUP := generate_path_lookup(board_array);
-        path_length := spiral_path_length_bylookup(PATH_LOOKUP);
 
-        report "Random spiral generated with length: " & integer'image(path_length);
+        report "Random spiral generated with length: " & integer'image(last_position + 1);
         report "(Should be shorter than deterministic due to random gaps)";
         report "First position: (" & integer'image(board_array(0).x) &
                               ", " & integer'image(board_array(0).y) &
         ")";
-        report "Last position: (" & integer'image(board_array(path_length - 1).x) &
-               ", " & integer'image(board_array(path_length - 1).y) & ")";
+        report "Last position: (" & integer'image(board_array(last_position).x) &
+               ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
         write(l, string'("Visual Grid Representation"));
@@ -323,7 +314,7 @@ begin
                     grid(col+1) := '.';
                 elsif path_at_pos = 0 then
                     grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = path_length -1 then
+                elsif path_at_pos = last_position then
                     grid(col+1) := 'C';  -- Center
                 else
                     grid(col+1) := '*';  -- Path
