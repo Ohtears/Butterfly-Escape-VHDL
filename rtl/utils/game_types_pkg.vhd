@@ -10,4 +10,23 @@ package game_types_pkg is
         Lose
     );
 
+    type player_state_t is (
+        IDLE,
+        Waiting,
+        Ready,
+        Fire
+    );
+
+    type ball_op_state_t is (
+        IDLE,
+        QUEUE,
+        SPAWNING_AND_SHIFTING,
+        CHECKING,
+        EXPLODING,
+        DUMMY1,
+        DUMMY2,
+        DUMMY3
+    );
+
+
 end package;

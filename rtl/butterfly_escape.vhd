@@ -52,6 +52,9 @@ architecture rtl of butterfly_escape is
 
     signal last_position_index : integer range 2 to 31;
 
+    signal ball_impact_position : ball_position;
+    signal ball_impact : std_logic;
+
     -- signal ram_we : std_logic;
     -- signal ram_re : std_logic;
     -- signal ram_addr : std_logic_vector(4 downto 0);
@@ -127,11 +130,23 @@ begin
             lfsr_state          => random_32bit,
             new_board_array     => shifted_board_array,
             lose_condition      => lose_condition,
+            ball_impact_pos     => ball_impact_position,
+            ball_impact         => ball_impact,
             spawn_trigger       => spawn_trigger,
             last_position_index => last_position_index
         );
     
-    ----------------
+    ------------------------------------------------------------------
+    -- Player Finite State Machine
+    ------------------------------------------------------------------
+    u_player_fsm: entity work.ball_shooting
+        port map (
+            clk                 => clk,
+            reset_n             => reset_n,
+            game_state          => game_state_sig
+
+        );
+        
     --------------------------------------------------
     -- Linear Feedback Shift Register Generator
     ------------------------------------------------------------------

@@ -22,7 +22,7 @@ package board_pkg is
     constant PATH_INVALID    : integer := -1;
     
     -- Ball colors
-    type color_t is (RED, BLUE, GREEN, YELLOW, PURPLE, NO_BALL);
+    type color_t is (RED, BLUE, GREEN, YELLOW, PURPLE, SPECIAL_1, SPECIAL_2, NO_BALL);
 
     type ball_t is record
         color : color_t;
@@ -215,12 +215,14 @@ package body board_pkg is
         variable rgb : std_logic_vector(11 downto 0);
     begin
         case c is
-            when RED     => rgb := x"F00";
-            when BLUE    => rgb := x"00F";
-            when GREEN   => rgb := x"0F0";
-            when YELLOW  => rgb := x"FF0";
-            when PURPLE  => rgb := x"F0F";
-            when NO_BALL => rgb := x"FFF"; -- ? Probably should be the color of the background 
+            when RED       => rgb := x"F00";
+            when BLUE      => rgb := x"00F";
+            when GREEN     => rgb := x"0F0";
+            when YELLOW    => rgb := x"FF0";
+            when PURPLE    => rgb := x"F0F";
+            when SPECIAL_1 => rgb := x"0FF";  -- Cyan
+            when SPECIAL_2 => rgb := x"F80";  -- Orange
+            when NO_BALL   => rgb := x"FFF"; -- ? Probably should be the color of the background 
         end case;
         return rgb;
     end function;

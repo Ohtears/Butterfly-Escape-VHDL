@@ -19,7 +19,7 @@ package lfsr_pkg is
     function lfsr_is_valid(x : std_logic_vector(31 downto 0)) return boolean;
     
     -- Default seed (non-zero)
-    constant LFSR_DEFAULT_SEED : std_logic_vector(31 downto 0) := x"ACEBAD01";
+    constant LFSR_DEFAULT_SEED : std_logic_vector(31 downto 0) := x"DACA2AFB";
     
 end package lfsr_pkg;
 
