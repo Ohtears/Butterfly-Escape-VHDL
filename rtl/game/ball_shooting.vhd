@@ -56,7 +56,7 @@ begin
         end if;
     end process;
 
-    fsm_change_process: process(game_state)
+    fsm_change_process: process(game_state, shoot_trigger, shoot, impact, player_state)
     begin
         NEXT_STATE <= player_state;
 

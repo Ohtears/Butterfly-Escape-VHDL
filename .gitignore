@@ -5,7 +5,6 @@ run.sh
 qar_info.json
 *.v
 c5_pin_model_dump.txt
-*.qsf
 *.qpf
 *.qdf
 simulation/
@@ -16,4 +15,3 @@ db/
 .qsys_edit/
 *.qws
 *.rpt
-synthesis/

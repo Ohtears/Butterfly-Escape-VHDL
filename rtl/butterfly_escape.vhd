@@ -6,18 +6,21 @@ use work.board_pkg.all;
 
 entity butterfly_escape is
     port (
-        clk        : in  std_logic;
-        reset_n    : in  std_logic;
+        
+        CLOCK_50   : in std_logic;
+
+        RESET_N    : in  std_logic;
 
         -- Input buttons
-        start_p    : in  std_logic;
-        turn_left  : in  std_logic;
-        turn_right : in  std_logic;
-        shoot_p    : in  std_logic;
+        Key 		: in std_logic_vector(3 downto 0);
+
+        -- start_p         => Key(0),
+        -- turn_left       => Key(1),
+        -- turn_right      => Key(2),
+        -- shoot_p         => Key(3),
 
         -- Switches
-
-        random_board_gen : in std_logic;
+        SW         : in std_logic_vector(9 downto 0);
 
         -- LED output
         LEDR        : out std_logic_vector(9 downto 0);
@@ -28,7 +31,15 @@ entity butterfly_escape is
         HEX3       : out std_logic_vector(6 downto 0);
         HEX2       : out std_logic_vector(6 downto 0);
         HEX1       : out std_logic_vector(6 downto 0);
-        HEX0       : out std_logic_vector(6 downto 0)
+        HEX0       : out std_logic_vector(6 downto 0);
+
+        -- VGA outputs
+        VGA_R      : out std_logic_vector(3 downto 0);
+        VGA_G      : out std_logic_vector(3 downto 0);
+        VGA_B      : out std_logic_vector(3 downto 0);
+        VGA_HS     : out std_logic;
+        VGA_VS     : out std_logic
+
     );
 end entity;
 
@@ -43,17 +54,16 @@ architecture rtl of butterfly_escape is
     signal random_32bit        : std_logic_vector(31 downto 0);
     signal board_array         : spiral_path_t;
     signal shifted_board_array : spiral_path_t;
-    signal random_is_valid     : std_logic;
-    signal start_generation    : std_logic;
+    signal random_is_valid     : std_logic; -- this signal hasn't been used 
     signal board_is_valid      : std_logic;
     
     signal lose_condition      : std_logic;
-    signal spawn_trigger       : std_logic;
+    signal spawn_trigger       : std_logic; -- this signal hasn't been used 
 
     signal last_position_index : integer range 2 to 31;
 
-    signal ball_impact_position : ball_position;
-    signal ball_impact : std_logic;
+    signal ball_impact_position : ball_position; -- this signal hasn't been used
+    signal ball_impact : std_logic; -- this signal hasn't been used
 
     -- signal ram_we : std_logic;
     -- signal ram_re : std_logic;
@@ -61,7 +71,39 @@ architecture rtl of butterfly_escape is
     -- signal ram_rdata : std_logic_vector(31 downto 0);
     -- signal ram_wdata : std_logic_vector(31 downto 0);
 
+    signal vga_color_in : std_logic_vector(11 downto 0);
+    signal scanline_x   : std_logic_vector(10 downto 0);
+    signal scanline_y   : std_logic_vector(10 downto 0);
+
 begin
+
+    u_vga_controller: entity work.VGA_controller
+        port map (
+            CLK_50MHz => CLOCK_50,
+            VS        => VGA_VS,
+            HS        => VGA_HS,
+            RED       => VGA_R,
+            GREEN     => VGA_G,
+            BLUE      => VGA_B,
+            RESET     => not RESET_N,
+            ColorIN   => vga_color_in,
+            ScanlineX => scanline_x,
+            ScanlineY => scanline_y
+        );
+
+    u_vga_display: entity work.vga_display
+        port map (
+            clk         => CLOCK_50,
+            reset_n     => RESET_N,
+            game_state  => game_state_sig,
+            degree      => degree_sig,
+            board_array => shifted_board_array,
+            score       => score_sig,
+            time_sec    => time_sig,
+            scanline_x  => scanline_x,
+            scanline_y  => scanline_y,
+            color_out   => vga_color_in
+        );
 
     ------------------------------------------------------------------
     -- Memory
@@ -72,7 +114,7 @@ begin
     --         DataWidth => 32
     --     )
     --     port map (
-    --         clk       => clk,
+    --         clk       => CLOCK_50,
     --         WrEN      => ram_we,
     --         RdEN      => ram_re,
     --         Addr      => ram_addr,
@@ -85,12 +127,12 @@ begin
     ------------------------------------------------------------------
     u_game_fsm: entity work.game_fsm
         port map (
-            clk             => clk,
-            reset_n         => reset_n,
-            start_p         => start_p,
-            turn_left       => turn_left,
-            turn_right      => turn_right,
-            shoot_p         => shoot_p,
+            clk             => CLOCK_50,
+            reset_n         => RESET_N,
+            start_p         => Key(0),
+            turn_left       => Key(1),
+            turn_right      => Key(2),
+            shoot_p         => Key(3),
             game_state      => game_state_sig,
             degree          => degree_sig,
             score           => score_sig,
@@ -105,10 +147,10 @@ begin
     ------------------------------------------------------------------
     u_board_generator: entity work.board_gen
         port map (
-            clk              => clk,
-            reset_n          => reset_n,
-            start_generation => start_generation,
-            random_mode      => random_board_gen,
+            clk              => CLOCK_50,
+            reset_n          => RESET_N,
+            start_generation => Key(0),
+            random_mode      => SW(0),
             lfsr_state       => random_32bit,
             board_array      => board_array,
             game_state       => game_state_sig,
@@ -122,8 +164,8 @@ begin
     ------------------------------------------------------------------
     u_ball_shift: entity work.ball_shift_fsm
         port map (
-            clk                 => clk,
-            reset_n             => reset_n,
+            clk                 => CLOCK_50,
+            reset_n             => RESET_N,
             board_array         => board_array,
             board_gen_is_valid  => board_is_valid, 
             game_state          => game_state_sig,
@@ -141,8 +183,8 @@ begin
     ------------------------------------------------------------------
     u_player_fsm: entity work.ball_shooting
         port map (
-            clk                 => clk,
-            reset_n             => reset_n,
+            clk                 => CLOCK_50,
+            reset_n             => RESET_N,
             game_state          => game_state_sig
 
         );
@@ -152,8 +194,8 @@ begin
     ------------------------------------------------------------------
     u_lfsr: entity work.lfsr_generator
         port map (
-            clk         => clk,
-            reset_n     => reset_n,
+            clk         => CLOCK_50,
+            reset_n     => RESET_N,
             enable      => '1',
             seed_load   => '0',
             seed_in     =>  x"00000000",
@@ -170,8 +212,8 @@ begin
             LED_COUNT => 10
         )
         port map (
-            clk        => clk,
-            reset_n    => reset_n,
+            clk        => CLOCK_50,
+            reset_n    => RESET_N,
             game_state => game_state_sig,
             degree     => degree_sig,
             LEDR        => LEDR
@@ -182,8 +224,8 @@ begin
     ------------------------------------------------------------------
     u_seven_seg: entity work.seven_seg_driver
         port map (
-            clk         => clk,
-            reset_n     => reset_n,
+            clk         => CLOCK_50,
+            reset_n     => RESET_N,
             game_state  => game_state_sig,
             degree      => degree_sig,
             score       => score_sig,

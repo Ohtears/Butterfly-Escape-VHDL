@@ -52,6 +52,9 @@ architecture testbench of ball_shift_tb is
     -- Timer for ball spawns
     constant SPAWN_RATE_MS     : integer := 1; -- ? Using a low number for testing
 
+    signal ball_impact_pos : ball_position;
+    signal ball_impact     : std_logic;
+
     -- Helper procedures
 
     procedure print_visual_board is
@@ -82,6 +85,9 @@ architecture testbench of ball_shift_tb is
                         when YELLOW  => grid(col+1) := 'Y';
                         when PURPLE  => grid(col+1) := 'P';
                         when NO_BALL => grid(col+1) := '*';
+                        when SPECIAL_1  => grid(col+1) := 'S';
+                        when SPECIAL_2  => grid(col+1) := 'S';
+                        when others     => grid(col+1) := '.';
                     end case;
                 else
                     grid(col+1) := '*'; 
@@ -123,7 +129,10 @@ architecture testbench of ball_shift_tb is
         reset_n             : in std_logic;
         lose_condition      : out std_logic;
         spawn_trigger       : out std_logic;
-        last_position_index : in integer range 2 to 31
+        last_position_index : in integer range 2 to 31;
+        
+        ball_impact_pos     : in ball_position;
+        ball_impact         : std_logic
     );
 
     end component;
@@ -176,7 +185,9 @@ architecture testbench of ball_shift_tb is
             new_board_array     => new_board_array,
             lose_condition      => lose_condition,
             spawn_trigger       => spawn_trigger,
-            last_position_index => last_position_index
+            last_position_index => last_position_index,
+            ball_impact_pos     => ball_impact_pos,
+            ball_impact         => ball_impact
         );
 
     -- LFSR generator instantiation

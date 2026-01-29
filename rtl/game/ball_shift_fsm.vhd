@@ -171,13 +171,11 @@ begin
         variable temp_ball_pos  : spiral_path_t;
         variable path_lookup    : path_lookup_t;
         variable impact_index   : integer range -1 to 31;
-        variable check_counter  : integer;
         variable balls_removed  : integer range 0 to 32;
     begin
         temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
         path_lookup    := (others => (others => PATH_INVALID));
         impact_index   := 0;
-        check_counter  := 0;
         balls_removed  := 0;
 
         if reset_n = '1' then
