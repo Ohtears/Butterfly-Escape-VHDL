@@ -21,7 +21,7 @@ architecture testbench of ball_shooting_tb is
 
     -- Clock and reset
     signal clk                 : std_logic := '0';
-    signal reset_n             : std_logic := '0';
+    signal reset_n             : std_logic := '1';
     constant CLK_PERIOD        : time := 20 ns; -- 50MHz
 
     -- LFSR generator signals
@@ -56,6 +56,9 @@ architecture testbench of ball_shooting_tb is
 
     -- Timer for ball spawns
     constant SPAWN_RATE_MS     : integer := 1; -- ? Using a low number for testing
+
+    signal match_found : std_logic;
+    signal balls_removed : integer range 0 to 99;
 
     -- Helper procedures
 
@@ -133,7 +136,10 @@ architecture testbench of ball_shooting_tb is
         last_position_index : in integer range 2 to 31;
         
         ball_impact_pos     : in ball_position;
-        ball_impact         : std_logic
+        ball_impact         : std_logic;
+        balls_removed_t     : out integer range 0 to 99;
+        match_found         : out std_logic
+
     );
 
     end component;
@@ -157,16 +163,12 @@ architecture testbench of ball_shooting_tb is
         port (
             clk              : in  std_logic;
             reset_n          : in  std_logic;
-            start_p          : in  std_logic;
-            turn_left        : in  std_logic;
-            turn_right       : in  std_logic;
-            shoot_p          : in  std_logic;
             game_state       : out game_state_t;
-            degree           : out integer range -90 to 90;
             score            : out integer range 0 to 99; 
             time_sec         : out integer range 0 to 99;
             lose_condition   : in std_logic;
-            board_is_valid   : in std_logic
+            board_is_valid   : in std_logic;
+            balls_removed    : in integer range 0 to 99
 
         );
     
@@ -188,7 +190,10 @@ architecture testbench of ball_shooting_tb is
             spawn_trigger       => spawn_trigger,
             last_position_index => last_position_index,
             ball_impact_pos     => ball_impact_pos,
-            ball_impact         => ball_impact
+            ball_impact         => ball_impact,
+            match_found         => match_found,
+            balls_removed_t     => balls_removed
+
         );
 
     -- LFSR generator instantiation
@@ -223,18 +228,12 @@ architecture testbench of ball_shooting_tb is
         port map (
             clk                 => clk,
             reset_n             => reset_n,
-            start_p             => start_game,
-            turn_left           => turn_left,
-            turn_right          => turn_right,
-            shoot_p             => shoot_p,
             game_state          => game_state,
-            degree              => degree,
             score               => score,
             time_sec            => time_sec,
             lose_condition      => lose_condition,
-            board_is_valid      => board_is_valid
-
-
+            board_is_valid      => board_is_valid,
+            balls_removed       => balls_removed
         );
 
     -- Clock 
@@ -250,22 +249,13 @@ architecture testbench of ball_shooting_tb is
     stim_proc: process
 
     begin
-
-
         
         -- Reset
-        reset_n <= '0';
-        wait for CLK_PERIOD * 1;
         reset_n <= '1';
         wait for CLK_PERIOD * 1;
         reset_n <= '0';
-
-        -- Reset
-        reset_n <= '0';
         wait for CLK_PERIOD * 1;
         reset_n <= '1';
-        wait for CLK_PERIOD * 1;
-        reset_n <= '0';
 
         -- Test 1: Spawning & Shifting mechanism
         report "========================================";
@@ -285,12 +275,9 @@ architecture testbench of ball_shooting_tb is
 
         wait for CLK_PERIOD * 40;
 
-        print_visual_board;
-
         ball_impact_pos <= (x => 0, y => 3, ball => (color => YELLOW));
 
         print_visual_board;
-
 
         wait until spawn_trigger = '1';
         wait for CLK_PERIOD * 2;
@@ -330,8 +317,6 @@ architecture testbench of ball_shooting_tb is
 
         wait for CLK_PERIOD * 5;
 
-        print_visual_board;
-
         ball_impact <= '1';
 
         print_visual_board;
@@ -364,17 +349,17 @@ architecture testbench of ball_shooting_tb is
         wait for CLK_PERIOD * 2;
 
 
-        -- Test 2: Spawning & Shifting mechanism
+        -- Test 2: Spawning & Shifting mechanism with firing
         report "========================================";
         report "Test 2: Spawning & Shifting mechanism in";
         report "      random mode with firing...        ";
         report  "            Game Number 2              ";
         report "========================================";
         
-        reset_n <= '1';
+        reset_n <= '0';
         wait for CLK_PERIOD * 2;
 
-        reset_n <= '0';
+        reset_n <= '1';
         wait for CLK_PERIOD * 2;
 
         random_mode <= '1';

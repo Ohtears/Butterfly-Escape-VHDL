@@ -15,7 +15,7 @@ architecture sim of board_gen_tb is
     
     -- Clock and reset
     signal clk : std_logic := '0';
-    signal reset_n : std_logic := '0';
+    signal reset_n : std_logic := '1';
     constant CLK_PERIOD : time := 20 ns; -- 50MHz
 
     -- LFSR generator signals
@@ -40,6 +40,73 @@ architecture sim of board_gen_tb is
     signal degree              : integer range -90 to 90;
     signal score               : integer range 0 to 99;
     signal time_sec            : integer range 0 to 99;
+
+    signal balls_removed       : integer range 0 to 99;
+
+    -- Helper Procedures
+    procedure print_visual_board is
+        variable l : line;
+        variable path_at_pos : integer;
+        variable PATH_LOOKUP : path_lookup_t;
+        variable grid : string(1 to BOARD_WIDTH);
+    begin
+        PATH_LOOKUP := generate_path_lookup(board_array);
+
+        -- Visual Representation
+        write(l, string'("Visual Grid Representation"));
+        writeline(output, l);
+        write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
+        writeline(output, l);
+        writeline(output, l);
+        
+        for row in 0 to BOARD_HEIGHT-1 loop
+            for col in 0 to BOARD_WIDTH-1 loop
+                path_at_pos := PATH_LOOKUP(row, col);
+                
+                if path_at_pos = PATH_INVALID then
+                    grid(col+1) := '.';
+                elsif path_at_pos = 0 then
+                    grid(col+1) := 'S';  -- Start
+                elsif path_at_pos = last_position then
+                    grid(col+1) := 'C';  -- Center
+                else
+                    grid(col+1) := '*';  -- Path
+                end if;
+            end loop;
+            write(l, grid);
+            writeline(output, l);
+        end loop;
+        writeline(output, l);
+    end procedure;
+
+    procedure print_path_coords is
+        variable l : line;
+    begin
+        write(l, string'("All Path Coordinates"));
+        writeline(output, l);
+        write(l, string'("Index | (X, Y)"));
+        writeline(output, l);
+        write(l, string'("------|-------"));
+        writeline(output, l);
+        
+        for i in 0 to MAX_PATH_LENGTH-1 loop
+
+            write(l, i);
+            if i < 10 then
+                write(l, string'("     | ("));
+            elsif i < 100 then
+                write(l, string'("    | ("));
+            else
+                write(l, string'("   | ("));
+            end if;
+            write(l, board_array(i).x);
+            write(l, string'(", "));
+            write(l, board_array(i).y);
+            write(l, string'(")"));
+            writeline(output, l);
+        end loop;
+        writeline(output, l);
+    end procedure;
 
     -- Component declarations
     component lfsr_generator is
@@ -76,16 +143,12 @@ architecture sim of board_gen_tb is
         port (
             clk              : in  std_logic;
             reset_n          : in  std_logic;
-            start_p          : in  std_logic;
-            turn_left        : in  std_logic;
-            turn_right       : in  std_logic;
-            shoot_p          : in  std_logic;
             game_state       : out game_state_t;
-            degree           : out integer range -90 to 90;
             score            : out integer range 0 to 99; 
             time_sec         : out integer range 0 to 99;
             lose_condition   : in std_logic;
-            board_is_valid   : in std_logic
+            board_is_valid   : in std_logic;
+            balls_removed    : in integer range 0 to 99
 
         );
     
@@ -98,16 +161,12 @@ begin
     port map (
         clk                 => clk,
         reset_n             => reset_n,
-        start_p             => start_generation,
-        turn_left           => '0',
-        turn_right          => '0',
-        shoot_p             => '0',
         game_state          => game_state,
-        degree              => degree,
         score               => score,
         time_sec            => time_sec,
         lose_condition      => lose_condition,
-        board_is_valid      => board_is_valid
+        board_is_valid      => board_is_valid,
+        balls_removed       => balls_removed
 
     );
 
@@ -158,12 +217,12 @@ begin
 
 
         -- Reset
-        reset_n <= '0';
+        reset_n <= '1';
         lfsr_enable <= '1';
         wait for CLK_PERIOD * 1;
-        reset_n <= '1';
-        wait for CLK_PERIOD * 1;
         reset_n <= '0';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '1';
 
         -- Test 1: Generate normal spiral
         report "========================================";
@@ -189,36 +248,14 @@ begin
                ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
-        write(l, string'("Visual Grid Representation"));
-        writeline(output, l);
-        write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
-        writeline(output, l);
-        writeline(output, l);
-        
-        for row in 0 to BOARD_HEIGHT-1 loop
-            for col in 0 to BOARD_WIDTH-1 loop
-                path_at_pos := PATH_LOOKUP(row, col);
-                
-                if path_at_pos = PATH_INVALID then
-                    grid(col+1) := '.';
-                elsif path_at_pos = 0 then
-                    grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = last_position then
-                    grid(col+1) := 'C';  -- Center
-                else
-                    grid(col+1) := '*';  -- Path
-                end if;
-            end loop;
-            write(l, grid);
-            writeline(output, l);
-        end loop;
-        writeline(output, l);
+        print_visual_board;
+        print_path_coords;
        
         wait for CLK_PERIOD * 2;
 
-        reset_n <= '1';
-        wait for CLK_PERIOD;
         reset_n <= '0';
+        wait for CLK_PERIOD;
+        reset_n <= '1';
 
         -- Test 2: Generate random spiral
         report "========================================";
@@ -246,39 +283,17 @@ begin
                ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
-        write(l, string'("Visual Grid Representation"));
-        writeline(output, l);
-        write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
-        writeline(output, l);
-        writeline(output, l);
-        
-        for row in 0 to BOARD_HEIGHT-1 loop
-            for col in 0 to BOARD_WIDTH-1 loop
-                path_at_pos := PATH_LOOKUP(row, col);
-                
-                if path_at_pos = PATH_INVALID then
-                    grid(col+1) := '.';
-                elsif path_at_pos = 0 then
-                    grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = last_position then
-                    grid(col+1) := 'C';  -- Center
-                else
-                    grid(col+1) := '*';  -- Path
-                end if;
-            end loop;
-            write(l, grid);
-            writeline(output, l);
-        end loop;
-        writeline(output, l);       
+        print_visual_board;
+        print_path_coords;       
 
         -- Test 3: Generate random spiral
         report "========================================";
         report "Test 3: Generating random spiral...";
         report "========================================";
 
-        reset_n <= '1';
-        wait for CLK_PERIOD * 1;
         reset_n <= '0';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '1';
 
         wait for CLK_PERIOD * 10;
 
@@ -300,30 +315,8 @@ begin
                ", " & integer'image(board_array(last_position).y) & ")";
                 
         -- Visual Representation
-        write(l, string'("Visual Grid Representation"));
-        writeline(output, l);
-        write(l, string'("Legend: S=Start, C=Center, *=Path, .=Empty"));
-        writeline(output, l);
-        writeline(output, l);
-        
-        for row in 0 to BOARD_HEIGHT-1 loop
-            for col in 0 to BOARD_WIDTH-1 loop
-                path_at_pos := PATH_LOOKUP(row, col);
-                
-                if path_at_pos = PATH_INVALID then
-                    grid(col+1) := '.';
-                elsif path_at_pos = 0 then
-                    grid(col+1) := 'S';  -- Start
-                elsif path_at_pos = last_position then
-                    grid(col+1) := 'C';  -- Center
-                else
-                    grid(col+1) := '*';  -- Path
-                end if;
-            end loop;
-            write(l, grid);
-            writeline(output, l);
-        end loop;
-        writeline(output, l);       
+        print_visual_board;
+        print_path_coords;       
 
         wait for CLK_PERIOD * 4;
         std.env.finish;

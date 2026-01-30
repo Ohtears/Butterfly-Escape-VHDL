@@ -12,7 +12,7 @@ architecture testbench of lfsr_tb is
 
     -- Clock and reset
     signal clk : std_logic := '0';
-    signal reset_n : std_logic := '0';
+    signal reset_n : std_logic := '1';
     constant CLK_PERIOD : time := 20 ns; -- 50MHz
 
     -- LFSR generator signals
@@ -154,8 +154,10 @@ begin
         
         -- Reset
         reset_n <= '1';
-        wait for CLK_PERIOD;
+        wait for CLK_PERIOD * 1;
         reset_n <= '0';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '1';
         
         -- Test 1: LFSR with default seed
         report "========================================";
@@ -189,10 +191,9 @@ begin
 
         wait for CLK_PERIOD * 10;
         
-        reset_n <= '1';
-        wait for CLK_PERIOD * 1;
         reset_n <= '0';
         wait for CLK_PERIOD * 1;
+        reset_n <= '1';
 
         -- Test 3: LFSR for colors with consecutive tracking
         report "========================================";

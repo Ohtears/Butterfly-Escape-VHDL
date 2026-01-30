@@ -15,7 +15,7 @@ architecture sim of vga_output_tb is
     
     -- Signals
     signal clk        : std_logic := '0';
-    signal reset_n    : std_logic := '0';
+    signal reset_n    : std_logic := '1';
     signal start_p    : std_logic := '0';
     signal turn_left  : std_logic := '0';
     signal turn_right : std_logic := '0';
@@ -70,6 +70,7 @@ begin
     dut: entity work.butterfly_escape
         port map (
             CLOCK_50         => clk,
+            CLOCK2_50        => '0',
             reset_n          => reset_n,
             Key(0)           => start_p,
             Key(1)           => turn_left,
@@ -94,31 +95,33 @@ begin
     stim_process: process
     begin
         -- Reset
-        reset_n <= '0';
-        wait for 100 ns;
         reset_n <= '1';
-        
+        wait for CLK_PERIOD * 1;
+        reset_n <= '0';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '1';
+
         report "Starting VGA test - INIT state";
         
+        wait for 50 ms;
         -- Stay in INIT state for 2 frames (2 * 16.7ms = 33.4ms)
         -- This will render the title screen
-        wait for 100 ms;
         
         report "Pressing START button to enter GAME state";
         start_p <= '1';
         wait for 1 ms;
         start_p <= '0';
-        
+
+        wait for 100 ms;
+
         -- Stay in GAME state
         -- wait for 2 ms;
         
         report "Testing WIN state (simulate win condition)";
-        -- You'll need to trigger win condition based on your FSM
-        -- For now, we'll just wait
+
         -- wait for 100 ms;
         
         report "Testing LOSE state (simulate lose condition)";
-        -- You'll need to trigger lose condition based on your FSM
         -- wait for 100 ms;
         
         report "Simulation complete";
@@ -136,13 +139,14 @@ begin
         -- Helper to check if we are in visible time (not blanking)
         variable is_visible : boolean;
     begin
-        wait until reset_n = '1';
-        
+        -- wait until reset_n = '1';
+
         file_open(output_file, "vga_output.txt", write_mode);
         
         while not sim_done loop
             wait until rising_edge(clk);
             
+            wait for CLK_PERIOD * 1.3;
             -- 1. Detect New Frame using VSync
             if last_vs = '1' and VGA_VS = '0' then
                 if frame_count > 0 then
@@ -176,7 +180,7 @@ begin
                 end if;
                 
                 -- Capture Data for Frames 1 and 2
-                if frame_count >= 1 and frame_count <= 2 then
+                if frame_count >= 1 then
                     -- Only capture valid coordinates
                     if line_idx >= 0 and line_idx < 480 then
                         write(line_v, string'("Frame ") & integer'image(frame_count) &
@@ -207,7 +211,7 @@ begin
         end loop;
         
         file_close(output_file);
-        wait;
+        -- wait;
     end process;
         
     -- Simple monitor to report VGA state changes

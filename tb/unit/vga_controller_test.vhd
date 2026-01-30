@@ -54,6 +54,8 @@ begin
         reset <= '1';
         wait for 200 ns;
         reset <= '0';
+        wait for 200 ns;
+        reset <= '1';
         
         report "VGA controller test starting...";
         

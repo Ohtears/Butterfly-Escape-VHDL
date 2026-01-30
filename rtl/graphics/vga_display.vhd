@@ -1,20 +1,20 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 use work.game_types_pkg.all;
-use work.board_pkg.all;
 use work.graphics_pkg.all;
+use ieee.numeric_std.all;
+use work.board_pkg.all;
 
 entity vga_display is 
     port (
         clk         : in  std_logic;
         reset_n     : in  std_logic;
         
-        game_state  : in  game_state_t;
         degree      : in  integer range -90 to 90;
-        board_array : in  spiral_path_t;
         score       : in  integer range 0 to 99;
-        time_sec    : in  integer range 0 to 99;
+        game_state  : in  game_state_t;
+        board_array : in  spiral_path_t;
         
         -- VGA inputs from controller
         scanline_x  : in  std_logic_vector(10 downto 0);
@@ -31,14 +31,34 @@ architecture rtl of vga_display is
     signal x_pos : integer range 0 to 2047;
     signal y_pos : integer range 0 to 2047;
     
+    -- Helper function to convert color_t enum to integer
+    function color_to_int(c: color_t) return integer is
+    begin
+        case c is
+            when RED       => return 0;
+            when BLUE      => return 1;
+            when GREEN     => return 2;
+            when YELLOW    => return 3;
+            when PURPLE    => return 4;
+            when SPECIAL_1 => return 5;
+            when SPECIAL_2 => return 6;
+            when NO_BALL   => return 7;
+            when others    => return 7;
+        end case;
+    end function;
+    
 begin
 
     x_pos <= to_integer(unsigned(scanline_x));
     y_pos <= to_integer(unsigned(scanline_y));
     
-    render_process: process(x_pos, y_pos, game_state, degree, board_array, score, time_sec)
+    render_process: process(x_pos, y_pos, game_state, degree, board_array, score)
         variable temp_color : std_logic_vector(11 downto 0);
         variable v_color_out : std_logic_vector(11 downto 0);
+        variable ball_color : std_logic_vector(11 downto 0);
+        variable path_drawn : boolean;
+        variable ball_drawn : boolean;
+        variable color_int : integer;
     begin
         v_color_out := COLOR_BLACK;
         temp_color := COLOR_BLACK;
@@ -46,34 +66,6 @@ begin
         case game_state is
             when Init =>
                 v_color_out := "000000000010";  -- Very dark blue
-
-                -- -- Add coordinate grid for debugging
-                -- -- Vertical lines every 100 pixels
-                -- if (x_pos mod 100 = 0) then
-                --     v_color_out := COLOR_WHITE;
-                -- end if;
-                
-                -- -- Horizontal lines every 100 pixels  
-                -- if (y_pos mod 100 = 0) then
-                --     v_color_out := COLOR_WHITE;
-                -- end if;
-                
-                -- -- Center crosshair
-                -- if (x_pos >= 318 and x_pos <= 322) or (y_pos >= 238 and y_pos <= 242) then
-                --     v_color_out := COLOR_RED;
-                -- end if;
-                
-                -- -- Screen border (should be cyan)
-                -- -- Screen border (cyan on all 4 edges)
-                -- -- Screen border (cyan on all 4 edges)
-                -- if (x_pos < 5) or (x_pos >= 635) or (y_pos < 5) or (y_pos >= 475) then
-                --     v_color_out := COLOR_CYAN;
-                -- end if;
-                
-                -- -- Title box - let's see where it actually appears
-                -- if is_in_title_box(x_pos, y_pos) then
-                --     v_color_out := COLOR_YELLOW;  -- Solid yellow to see the box clearly
-                -- end if;
 
                 -- Gradient background (top to bottom)
                 if y_pos < 160 then
@@ -89,7 +81,7 @@ begin
                     v_color_out := COLOR_CYAN;
                 end if;
                 
-                -- Title box with gradient
+                -- Title box with gradient (wider to fit full text)
                 if is_in_title_box(x_pos, y_pos) then
                     -- Title background gradient
                     if x_pos < 200 then
@@ -103,14 +95,14 @@ begin
                     end if;
                     
                     -- Border
-                    if (x_pos < 123 or x_pos >= 517) or (y_pos < 83 or y_pos >= 127) then
+                    if (x_pos < 73 or x_pos >= 567) or (y_pos < 83 or y_pos >= 127) then
                         v_color_out := COLOR_WHITE;
                     end if;
                 end if;
                 
-                -- Subtitle box
+                -- Subtitle box (wider to fit full names)
                 if is_in_subtitle_box(x_pos, y_pos) then
-                    if (x_pos < 143 or x_pos >= 497) or (y_pos < 153 or y_pos >= 177) then
+                    if (x_pos < 93 or x_pos >= 547) or (y_pos < 153 or y_pos >= 177) then
                         v_color_out := COLOR_GRAY;
                     end if;
                 end if;
@@ -164,10 +156,79 @@ begin
                 end if;
             
             when Game =>
-
+                -- Dark green background
                 if (x_pos >= 0 and x_pos < 640) and (y_pos >= 0 and y_pos < 480) then
                     v_color_out := "000001110000"; -- Dark Green
                 end if;
+                
+                -- Draw the spiral path lines connecting the balls
+                path_drawn := false;
+                for i in 0 to MAX_PATH_LENGTH-2 loop
+                    -- Check if this position and next position are valid
+                    if board_array(i).x >= 0 and board_array(i).y >= 0 and
+                       board_array(i+1).x >= 0 and board_array(i+1).y >= 0 then
+                        
+                        -- Draw line between consecutive positions
+                        if is_on_path_line(x_pos, y_pos, 
+                                          board_array(i).x, board_array(i).y,
+                                          board_array(i+1).x, board_array(i+1).y) then
+                            v_color_out := COLOR_PATH_LINE;
+                            path_drawn := true;
+                            exit; -- Found the path, no need to check more
+                        end if;
+                    end if;
+                end loop;
+                
+                -- Draw the balls on top of the path lines
+                ball_drawn := false;
+                for i in 0 to MAX_PATH_LENGTH-1 loop
+                    -- Check if position is valid (not -1, -1)
+                    if board_array(i).x >= 0 and board_array(i).y >= 0 then
+                        -- Convert color enum to integer for rendering
+                        color_int := color_to_int(board_array(i).ball.color);
+                        
+                        -- Only render if not NO_BALL
+                        if color_int /= 7 then
+                            ball_color := render_ball(x_pos, y_pos, 
+                                                     board_array(i).x, 
+                                                     board_array(i).y,
+                                                     color_int);
+                            
+                            if ball_color /= COLOR_BLACK then
+                                v_color_out := ball_color;
+                                ball_drawn := true;
+                                exit; -- Found a ball at this pixel, no need to check more
+                            end if;
+                        end if;
+                    end if;
+                end loop;
+                
+                -- Draw empty circles for positions with NO_BALL
+                if not ball_drawn then
+                    for i in 0 to MAX_PATH_LENGTH-1 loop
+                        if board_array(i).x >= 0 and board_array(i).y >= 0 then
+                            color_int := color_to_int(board_array(i).ball.color);
+                            
+                            -- Draw empty position outline for NO_BALL
+                            if color_int = 7 then
+                                ball_color := render_ball(x_pos, y_pos, 
+                                                         board_array(i).x, 
+                                                         board_array(i).y,
+                                                         color_int);
+                                
+                                -- Just draw outline
+                                if ball_color /= COLOR_BLACK then
+                                    -- Check if on the edge of the circle
+                                    v_color_out := COLOR_LIGHT_GRAY;
+                                    exit;
+                                end if;
+                            end if;
+                        end if;
+                    end loop;
+                end if;
+                
+                -- Add score and time display area (optional)
+                -- Could add text rendering here for HUD elements
 
             when WIN =>
                 -- Gradient background
@@ -267,8 +328,8 @@ begin
                 v_color_out := COLOR_BLACK;
         end case;
         
-        -- Finally, drive the output
         color_out <= v_color_out;
+   
     end process;
 
 end architecture;

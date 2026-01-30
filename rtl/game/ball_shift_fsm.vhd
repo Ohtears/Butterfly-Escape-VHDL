@@ -1,4 +1,5 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
 use work.game_types_pkg.all;
 use ieee.numeric_std.all;
@@ -12,18 +13,23 @@ entity ball_shift_fsm is
     port (
         clk                 : in std_logic;
         reset_n             : in std_logic;
-        board_array         : in spiral_path_t;
-        board_gen_is_valid  : in std_logic;
-        game_state          : in game_state_t;
+        
         lfsr_state          : in std_logic_vector(31 downto 0);
         last_position_index : in integer range 2 to 31;
-
+        board_array         : in spiral_path_t;
         ball_impact_pos     : in ball_position;
-        ball_impact         : std_logic;
+        game_state          : in game_state_t;
+        board_gen_is_valid  : in std_logic;
+        ball_impact         : in std_logic;
+        
 
+        balls_removed_t     : out integer range 0 to 99;
         new_board_array     : out spiral_path_t;
         lose_condition      : out std_logic;
-        spawn_trigger       : out std_logic -- ? added this out for testing and visual purposes
+        
+        spawn_trigger       : out std_logic; --? added for testing and visual purposes
+        match_found         : out std_logic --? added for testing and visual purposes
+
     );
 
 end ball_shift_fsm;
@@ -40,11 +46,14 @@ architecture rtl of ball_shift_fsm is
     signal shifted_board_array : spiral_path_t;
     signal end_position_filled : std_logic;
 
-    signal match_found : std_logic; 
+    -- ? Using a Group to determine where consecutive colors exist so we could easily explode them when they are hit.
+
     type group_map_t is array (MAX_PATH_LENGTH - 1 downto 0) of std_logic; -- '1' means this index is part of a group of 3+
     type group_map_by_color_t is array (color_t) of group_map_t; 
     signal group_map_by_color : group_map_by_color_t;
-
+    
+    signal balls_removed_reg : integer range 0 to 99;
+    
 begin
     
     -- end game condition
@@ -65,11 +74,12 @@ begin
         end case;
     end process;
     
+    -- TODO: Merge with main fsm timer
     -- Spawn timer: triggers spawn 
     spawn_trig: process(clk, reset_n)
         variable cycles_per_spawn : integer;
     begin
-        if reset_n = '1' then
+        if reset_n = '0'then
             spawn_counter   <= 0;
             spawn_trigger_s <= '0';
         elsif rising_edge(clk) then
@@ -77,7 +87,7 @@ begin
             
             if game_state = Game then
                 -- Avoid overflow: divide first, then multiply
-                cycles_per_spawn := (50_000_000 / 1000) * SPAWN_RATE_MS; -- ?should be 10e8
+                cycles_per_spawn := (50_000_000 / 1000) * SPAWN_RATE_MS;
                 
                 if spawn_counter >= cycles_per_spawn - 1 then
                     spawn_counter   <= 0;
@@ -91,6 +101,7 @@ begin
         end if;
     end process;
 
+    -- Find consecutive color positions 
     find_match_groups : process(shifted_board_array)
         variable temp_map : group_map_by_color_t;
     begin
@@ -107,8 +118,6 @@ begin
                         shifted_board_array(i+1).ball.color = c and
                         shifted_board_array(i+2).ball.color = c     then
                         
-                        
-
                         -- Mark all positions in this group
                         temp_map(c)(i)     := '1';
                         temp_map(c)(i+1)   := '1';
@@ -123,6 +132,9 @@ begin
     end process;
 
 
+    ------------------------------------------------------------------
+    -- Ball FSM Transitions 
+    ------------------------------------------------------------------
     fsm_change_process: process(ball_state, board_gen_is_valid, game_state, spawn_trigger_s, ball_impact)
     begin
         
@@ -145,7 +157,6 @@ begin
                     
                     elsif ball_impact = '1' then
                         NEXT_STATE <= CHECKING;
-                    
                     else 
                         NEXT_STATE <= QUEUE;
                     end if;
@@ -167,6 +178,8 @@ begin
         end if;
     end process;
 
+    
+    -- Main process
     fsm_clk_process: process(clk, reset_n)
         variable temp_ball_pos  : spiral_path_t;
         variable path_lookup    : path_lookup_t;
@@ -177,10 +190,12 @@ begin
         path_lookup    := (others => (others => PATH_INVALID));
         impact_index   := 0;
         balls_removed  := 0;
-
-        if reset_n = '1' then
-            ball_state <= IDLE;
+        
+        if reset_n = '0'then
             shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+            ball_state          <= IDLE;
+            match_found         <= '0';
+            balls_removed_reg   <= 0;
 
         elsif rising_edge(clk) then
             ball_state <= NEXT_STATE;
@@ -202,12 +217,14 @@ begin
                             temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
                         end loop;
 
-                        shifted_board_array   <= temp_ball_pos;
+                        shifted_board_array <= temp_ball_pos;
                         temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+                        match_found         <= '0'; 
 
 
                     when QUEUE =>
                         shifted_board_array <= shifted_board_array;
+                        match_found         <= '0'; 
 
                     when CHECKING => --! edge case: if the ball is shooted at an empty position it will continue to shift without falling back
                         path_lookup  := generate_path_lookup(shifted_board_array);                        
@@ -232,6 +249,7 @@ begin
                         
                         temp_ball_pos := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         path_lookup   := (others => (others => PATH_INVALID));
+                        match_found         <= '0'; 
 
                     when EXPLODING => 
                         path_lookup  := generate_path_lookup(shifted_board_array);                        
@@ -283,28 +301,40 @@ begin
                             -- TODO : SPAWNING_AND_SHIFTING: (making the entire shifting mechanism happen in multiple clock cycles rather than 1)
 
                             shifted_board_array <= temp_ball_pos;
+                            match_found         <= '1'; 
+
                         else
                             shifted_board_array <= shifted_board_array;
+                            match_found         <= '0'; 
                         end if;
                         
+                        balls_removed_reg <= balls_removed + balls_removed_reg; 
+
                         temp_ball_pos := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         path_lookup   := (others => (others => PATH_INVALID));
 
+
                     when others =>
                         shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-
+                        balls_removed_reg <= 0;
+                        match_found         <= '0'; 
                 end case;
 
             elsif board_gen_is_valid = '1' then 
                 shifted_board_array <= board_array; -- * We get the intial board_array as an input then we register it.
+                balls_removed_reg <= 0;
+                match_found         <= '0'; 
 
             else
                 shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+                balls_removed_reg <= 0;
+                match_found         <= '0'; 
             end if;
         end if;
     end process;
 
     new_board_array <= shifted_board_array;
     spawn_trigger   <= spawn_trigger_s;
+    balls_removed_t <= balls_removed_reg;
 
 end architecture;

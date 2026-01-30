@@ -1,4 +1,5 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
 
 package game_types_pkg is
@@ -28,5 +29,11 @@ package game_types_pkg is
         DUMMY3
     );
 
+    type board_gen_state_t is (
+        IDLE,
+        GENERATING,
+        SORTING,
+        DONE
+    );
 
 end package;

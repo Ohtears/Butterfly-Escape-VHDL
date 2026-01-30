@@ -494,6 +494,8 @@ set_global_assignment -name PROJECT_IP_REGENERATION_POLICY ALWAYS_REGENERATE_IP
 set_global_assignment -name TIMING_ANALYZER_MULTICORNER_ANALYSIS ON
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 16
 set_global_assignment -name POWER_USE_PVA OFF
+set_global_assignment -name VHDL_FILE ../rtl/io/led_manager.vhd
+set_global_assignment -name VHDL_FILE ../rtl/io/seven_seg_driver.vhd
 set_global_assignment -name VHDL_FILE ../rtl/graphics/graphics_pkg.vhd
 set_global_assignment -name VHDL_FILE ../rtl/graphics/vga_controller.vhd
 set_global_assignment -name VHDL_FILE ../rtl/graphics/vga_display.vhd
@@ -506,8 +508,6 @@ set_global_assignment -name VHDL_FILE ../rtl/game/ball_shift_fsm.vhd
 set_global_assignment -name VHDL_FILE ../rtl/game/board_gen.vhd
 set_global_assignment -name VHDL_FILE ../rtl/game/board_pkg.vhd
 set_global_assignment -name VHDL_FILE ../rtl/utils/game_types_pkg.vhd
-set_global_assignment -name VHDL_FILE ../rtl/utils/led_manager.vhd
 set_global_assignment -name VHDL_FILE ../rtl/utils/lfsr_generator.vhd
 set_global_assignment -name VHDL_FILE ../rtl/utils/lfsr_pkg.vhd
-set_global_assignment -name VHDL_FILE ../rtl/utils/seven_seg_driver.vhd
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

@@ -1,7 +1,9 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 use work.game_types_pkg.all;
+use ieee.numeric_std.all;
+use work.board_pkg.all;
 
 
 entity ball_shooting is
@@ -10,35 +12,58 @@ entity ball_shooting is
     );
 
     port (
-        clk      : in std_logic;
-        reset_n  : in std_logic;
-        
-        game_state : in game_state_t
+        clk          : in std_logic;
+        reset_n      : in std_logic;
+
+        lfsr_state   : in std_logic_vector(31 downto 0);
+        game_state   : in game_state_t;
+        shoot        : in std_logic;
+        turn_left    : in std_logic;
+        turn_right   : in std_logic;
+
+        spawn_color  : out color_t;
+        degree_out   : out integer range -90 to 90
 
     );
 end entity;
 
 architecture rtl of ball_shooting is
     
-    signal player_state   : player_state_t;
-    signal NEXT_STATE     : player_state_t;
+    signal deg_reg       : integer range -90 to 90 := 0;
     
-    signal shoot_trigger : std_logic;
     signal shoot_counter : integer;
+    signal can_shoot     : std_logic;
     
-    signal shoot : std_logic;
-    signal impact : std_logic;
-
+    -- fsm types
+    signal player_state  : player_state_t;
+    signal NEXT_STATE    : player_state_t;
+        
 begin
 
+    -- Convert LFSR to color (0-4 maps to 5 colors)
+    ball_color_rnd: process(lfsr_state)
+        variable color_val : integer;
+    begin
+        color_val := to_integer(unsigned(lfsr_state(5 downto 0))) mod 5;
+        case color_val is -- TODO check lfsr validity
+            when 0 => spawn_color <= RED;
+            when 1 => spawn_color <= BLUE;
+            when 2 => spawn_color <= GREEN;
+            when 3 => spawn_color <= YELLOW;
+            when others => spawn_color <= PURPLE;
+        end case;
+    end process;
+
+    -- TODO: Merge with main fsm timer
+    -- cooldown timer for shooting
     spawn_trig: process(clk, reset_n)
         variable cycles_per_shoot : integer;
     begin
-        if reset_n = '1' then
+        if reset_n = '0'then
             shoot_counter   <= 0;
-            shoot_trigger <= '0';
+            can_shoot   <= '0';
         elsif rising_edge(clk) then
-            shoot_trigger <= '0';
+            can_shoot <= '0';
             
             if game_state = Game then
                 -- Avoid overflow: divide first, then multiply
@@ -46,7 +71,7 @@ begin
                 
                 if shoot_counter >= cycles_per_shoot - 1 then
                     shoot_counter   <= 0;
-                    shoot_trigger <= '1';
+                    can_shoot <= '1';
                 else
                     shoot_counter <= shoot_counter + 1;
                 end if;
@@ -56,7 +81,11 @@ begin
         end if;
     end process;
 
-    fsm_change_process: process(game_state, shoot_trigger, shoot, impact, player_state)
+    ------------------------------------------------------------------
+    -- Player FSM Transition
+    ------------------------------------------------------------------
+
+    fsm_change_process: process(game_state, can_shoot, shoot, player_state)
     begin
         NEXT_STATE <= player_state;
 
@@ -69,7 +98,7 @@ begin
                     NEXT_STATE <= IDLE;
                 end if;
             when Waiting => 
-                if shoot_trigger = '1' then
+                if can_shoot = '1' then
                     NEXT_STATE <= Ready;
                 else
                     NEXT_STATE <= Waiting;
@@ -82,25 +111,38 @@ begin
                 end if;
 
             when Fire => 
-                if impact = '1' then
-                    NEXT_STATE <= Waiting;
-                else 
-                    NEXT_STATE <= Fire;
-                end if;
+                NEXT_STATE <= Waiting;
+
             when others => 
                 NEXT_STATE <= IDLE;
         end case;
     end process;
 
+    -- clocked process
     fsm_clocked_process: process(clk, reset_n)
     begin
-        if reset_n = '1' then
+        if reset_n = '0'then
             player_state <= IDLE;
         
         elsif rising_edge(clk) then
             player_state <= NEXT_STATE;
+            
+        end if;
+    end process;
+
+    -- degree control process
+    degree_chng_process: process(turn_left, turn_right)
+    begin
+
+        if turn_left = '1' and deg_reg > -90 then
+            deg_reg <= deg_reg - 5;
+
+        elsif turn_right = '1' and deg_reg < 90 then
+            deg_reg <= deg_reg + 5;
 
         end if;
     end process;
-         
+
+    degree_out <= deg_reg;
+
 end architecture;

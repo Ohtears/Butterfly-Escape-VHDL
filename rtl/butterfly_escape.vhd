@@ -1,23 +1,20 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 use work.game_types_pkg.all;
+use ieee.numeric_std.all;
 use work.board_pkg.all;
 
 entity butterfly_escape is
     port (
         
         CLOCK_50   : in std_logic;
+        CLOCK2_50  : in std_logic;
 
         RESET_N    : in  std_logic;
 
         -- Input buttons
         Key 		: in std_logic_vector(3 downto 0);
-
-        -- start_p         => Key(0),
-        -- turn_left       => Key(1),
-        -- turn_right      => Key(2),
-        -- shoot_p         => Key(3),
 
         -- Switches
         SW         : in std_logic_vector(9 downto 0);
@@ -45,17 +42,25 @@ end entity;
 
 architecture rtl of butterfly_escape is
 
+    -- Constants
+    constant TRAJECTORY_CYCLES : integer := 100000;
+    
     -- Signals to connect submodules
+    signal vga_color_in : std_logic_vector(11 downto 0);
+    signal scanline_x   : std_logic_vector(10 downto 0);
+    signal scanline_y   : std_logic_vector(10 downto 0);
+    signal game_state_sig      : game_state_t;
     signal degree_sig          : integer range -90 to 90;
+    signal generated_board_array         : spiral_path_t;
     signal score_sig           : integer range 0 to 99;
     signal time_sig            : integer range 0 to 99;
-    signal game_state_sig      : game_state_t;
-
-    signal random_32bit        : std_logic_vector(31 downto 0);
-    signal board_array         : spiral_path_t;
+    signal random_32bit          : std_logic_vector(31 downto 0);
     signal shifted_board_array : spiral_path_t;
-    signal random_is_valid     : std_logic; -- this signal hasn't been used 
     signal board_is_valid      : std_logic;
+
+
+    signal random_is_valid     : std_logic; -- this signal hasn't been used 
+
     
     signal lose_condition      : std_logic;
     signal spawn_trigger       : std_logic; -- this signal hasn't been used 
@@ -65,15 +70,11 @@ architecture rtl of butterfly_escape is
     signal ball_impact_position : ball_position; -- this signal hasn't been used
     signal ball_impact : std_logic; -- this signal hasn't been used
 
-    -- signal ram_we : std_logic;
-    -- signal ram_re : std_logic;
-    -- signal ram_addr : std_logic_vector(4 downto 0);
-    -- signal ram_rdata : std_logic_vector(31 downto 0);
-    -- signal ram_wdata : std_logic_vector(31 downto 0);
+    signal balls_removed : integer range 0 to 99;
+    signal player_ball_color : color_t;
 
-    signal vga_color_in : std_logic_vector(11 downto 0);
-    signal scanline_x   : std_logic_vector(10 downto 0);
-    signal scanline_y   : std_logic_vector(10 downto 0);
+    signal match_found: std_logic;
+
 
 begin
 
@@ -99,28 +100,10 @@ begin
             degree      => degree_sig,
             board_array => shifted_board_array,
             score       => score_sig,
-            time_sec    => time_sig,
             scanline_x  => scanline_x,
             scanline_y  => scanline_y,
             color_out   => vga_color_in
         );
-
-    ------------------------------------------------------------------
-    -- Memory
-    ------------------------------------------------------------------
-    -- u_ram: entity work.memory
-    --     generic map (
-    --         AddrWidth =>  5,
-    --         DataWidth => 32
-    --     )
-    --     port map (
-    --         clk       => CLOCK_50,
-    --         WrEN      => ram_we,
-    --         RdEN      => ram_re,
-    --         Addr      => ram_addr,
-    --         dataout   => ram_rdata,
-    --         datain    => ram_wdata
-    --     );
 
     ------------------------------------------------------------------
     -- Game FSM
@@ -129,12 +112,8 @@ begin
         port map (
             clk             => CLOCK_50,
             reset_n         => RESET_N,
-            start_p         => Key(0),
-            turn_left       => Key(1),
-            turn_right      => Key(2),
-            shoot_p         => Key(3),
             game_state      => game_state_sig,
-            degree          => degree_sig,
+            balls_removed   => balls_removed,
             score           => score_sig,
             time_sec        => time_sig,
             board_is_valid  => board_is_valid,
@@ -152,7 +131,7 @@ begin
             start_generation => Key(0),
             random_mode      => SW(0),
             lfsr_state       => random_32bit,
-            board_array      => board_array,
+            board_array      => generated_board_array,
             game_state       => game_state_sig,
             board_is_valid   => board_is_valid,
             last_position    => last_position_index 
@@ -166,7 +145,7 @@ begin
         port map (
             clk                 => CLOCK_50,
             reset_n             => RESET_N,
-            board_array         => board_array,
+            board_array         => generated_board_array,
             board_gen_is_valid  => board_is_valid, 
             game_state          => game_state_sig,
             lfsr_state          => random_32bit,
@@ -175,7 +154,9 @@ begin
             ball_impact_pos     => ball_impact_position,
             ball_impact         => ball_impact,
             spawn_trigger       => spawn_trigger,
-            last_position_index => last_position_index
+            last_position_index => last_position_index,
+            balls_removed_t     => balls_removed,
+            match_found         => match_found
         );
     
     ------------------------------------------------------------------
@@ -185,11 +166,33 @@ begin
         port map (
             clk                 => CLOCK_50,
             reset_n             => RESET_N,
-            game_state          => game_state_sig
+            lfsr_state          => random_32bit,
+            shoot               => Key(0),
+            turn_left           => Key(1),
+            turn_right          => Key(2),
+            game_state          => game_state_sig,
+            spawn_color         => player_ball_color,
+            degree_out          => degree_sig
 
         );
-        
-    --------------------------------------------------
+    ------------------------------------------------------------------
+    -- Trajectory Calculator
+    ------------------------------------------------------------------
+    -- u_trajectory: entity work.trajectory_calc
+    --     generic map (
+    --         Wait_Cycles => TRAJECTORY_CYCLES
+    --     )
+    --     port map (
+    --         clk     => CLOCK_50,
+    --         reset_n => reset_n,
+    --         degree  => degree_sig,             
+    --         curr_x  => traj_curr_x,        
+    --         curr_y  => traj_curr_y,          
+    --         next_x  => traj_next_x,          
+    --         next_y  => traj_next_y           
+    --     );
+
+    ------------------------------------------------------------------
     -- Linear Feedback Shift Register Generator
     ------------------------------------------------------------------
     u_lfsr: entity work.lfsr_generator
@@ -212,11 +215,12 @@ begin
             LED_COUNT => 10
         )
         port map (
-            clk        => CLOCK_50,
-            reset_n    => RESET_N,
-            game_state => game_state_sig,
-            degree     => degree_sig,
-            LEDR        => LEDR
+            clk          => CLOCK_50,
+            reset_n      => RESET_N,
+            game_state   => game_state_sig,
+            degree       => degree_sig,
+            LEDR         => LEDR,
+            match_found  => match_found
         );
 
     ------------------------------------------------------------------
@@ -237,5 +241,5 @@ begin
             HEX1        => HEX1,
             HEX0        => HEX0
         );
-
+        
 end architecture;

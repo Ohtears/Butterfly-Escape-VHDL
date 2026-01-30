@@ -1,4 +1,5 @@
 library IEEE;
+
 use IEEE.Std_Logic_1164.all;
 use IEEE.numeric_std.all;
 
@@ -8,11 +9,13 @@ entity memory is
     );
 
 port(
-    clk     : in std_logic;
-    WrEN, RdEn: in std_logic;
-    Addr :in std_logic_vector(AddrWidth -1 downto 0);
-    dataout : out std_logic_vector(DataWidth - 1 downto 0);
-    datain : in std_logic_vector(DataWidth -1 downto 0)
+    clk        : in std_logic;
+    
+    WrEN, RdEn : in std_logic;
+    Addr       : in std_logic_vector(AddrWidth -1 downto 0);
+    datain     : in std_logic_vector(DataWidth -1 downto 0);
+    
+    dataout    : out std_logic_vector(DataWidth - 1 downto 0)
 );
 end memory;
 

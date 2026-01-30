@@ -46,9 +46,12 @@ begin
     begin
         file_open(output_file, "vga_timing.txt", write_mode);
         
-        reset <= '1';
-        wait for 200 ns;
-        reset <= '0';
+        -- Reset
+        reset_n <= '1';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '0';
+        wait for CLK_PERIOD * 1;
+        reset_n <= '1';
         
         -- Capture one complete frame to understand timing
         while frame_count < 2 loop

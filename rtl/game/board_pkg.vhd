@@ -1,4 +1,5 @@
 library ieee;
+
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
@@ -222,7 +223,7 @@ package body board_pkg is
             when PURPLE    => rgb := x"F0F";
             when SPECIAL_1 => rgb := x"0FF";  -- Cyan
             when SPECIAL_2 => rgb := x"F80";  -- Orange
-            when NO_BALL   => rgb := x"FFF"; -- ? Probably should be the color of the background 
+            when NO_BALL   => rgb := x"000"; -- ? Probably should be the color of the background 
         end case;
         return rgb;
     end function;

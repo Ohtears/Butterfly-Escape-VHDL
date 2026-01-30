@@ -1,6 +1,7 @@
 -- Linear Feedback Shift Register generator entity
 
 library ieee;
+
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.lfsr_pkg.all;
@@ -30,7 +31,7 @@ begin
     process(clk)
     begin
         if rising_edge(clk) then
-            if reset_n = '1' then
+            if reset_n = '0'then
                 -- Initialize with generic seed
                 lfsr_state <= SEED;
                 rand_valid <= '1';
