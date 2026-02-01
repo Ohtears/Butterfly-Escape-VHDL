@@ -23,6 +23,7 @@ entity ball_shift_fsm is
         ball_impact         : in std_logic;
         
 
+        write_board_to_mem  : out std_logic;
         balls_removed_t     : out integer range 0 to 99;
         new_board_array     : out spiral_path_t;
         lose_condition      : out std_logic;
@@ -196,6 +197,7 @@ begin
             ball_state          <= IDLE;
             match_found         <= '0';
             balls_removed_reg   <= 0;
+            write_board_to_mem  <= '0';
 
         elsif rising_edge(clk) then
             ball_state <= NEXT_STATE;
@@ -220,11 +222,13 @@ begin
                         shifted_board_array <= temp_ball_pos;
                         temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         match_found         <= '0'; 
-
+                        write_board_to_mem  <= '1'; 
 
                     when QUEUE =>
                         shifted_board_array <= shifted_board_array;
                         match_found         <= '0'; 
+                        write_board_to_mem  <= '0'; 
+
 
                     when CHECKING => --! edge case: if the ball is shooted at an empty position it will continue to shift without falling back
                         path_lookup  := generate_path_lookup(shifted_board_array);                        
@@ -242,9 +246,11 @@ begin
     
                             temp_ball_pos(impact_index).ball := ball_impact_pos.ball;
                             shifted_board_array   <= temp_ball_pos;
+                            write_board_to_mem  <= '1'; 
                         
                         else
                             shifted_board_array <= shifted_board_array;
+                            write_board_to_mem  <= '0'; 
                         end if;
                         
                         temp_ball_pos := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
@@ -302,10 +308,12 @@ begin
 
                             shifted_board_array <= temp_ball_pos;
                             match_found         <= '1'; 
+                            write_board_to_mem  <= '1';
 
                         else
                             shifted_board_array <= shifted_board_array;
                             match_found         <= '0'; 
+                            write_board_to_mem  <= '0'; 
                         end if;
                         
                         balls_removed_reg <= balls_removed + balls_removed_reg; 
@@ -316,19 +324,25 @@ begin
 
                     when others =>
                         shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-                        balls_removed_reg <= 0;
+                        balls_removed_reg   <= 0;
                         match_found         <= '0'; 
+                        write_board_to_mem  <= '0'; 
+
                 end case;
 
             elsif board_gen_is_valid = '1' then 
                 shifted_board_array <= board_array; -- * We get the intial board_array as an input then we register it.
                 balls_removed_reg <= 0;
                 match_found         <= '0'; 
+                write_board_to_mem  <= '1'; 
+
 
             else
                 shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-                balls_removed_reg <= 0;
+                balls_removed_reg   <= 0;
                 match_found         <= '0'; 
+                write_board_to_mem  <= '0'; 
+
             end if;
         end if;
     end process;

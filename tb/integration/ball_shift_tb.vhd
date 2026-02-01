@@ -137,7 +137,8 @@ architecture testbench of ball_shift_tb is
         ball_impact_pos     : in ball_position;
         ball_impact         : std_logic;
         balls_removed_t     : out integer range 0 to 99;
-        match_found         : out std_logic
+        match_found         : out std_logic;
+        write_board_to_mem  : out std_logic
 
     );
 

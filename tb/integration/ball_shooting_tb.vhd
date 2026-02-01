@@ -123,24 +123,25 @@ architecture testbench of ball_shooting_tb is
         generic (
             SPAWN_RATE_MS   : integer := SPAWN_RATE_MS
         );
-    port(
-        lfsr_state          : in std_logic_vector(31 downto 0);
-        board_array         : in spiral_path_t;
-        board_gen_is_valid  : in std_logic;
-        game_state          : in game_state_t;
-        new_board_array     : out spiral_path_t;
-        clk                 : in std_logic;
-        reset_n             : in std_logic;
-        lose_condition      : out std_logic;
-        spawn_trigger       : out std_logic;
-        last_position_index : in integer range 2 to 31;
-        
-        ball_impact_pos     : in ball_position;
-        ball_impact         : std_logic;
-        balls_removed_t     : out integer range 0 to 99;
-        match_found         : out std_logic
+        port(
+            lfsr_state          : in std_logic_vector(31 downto 0);
+            board_array         : in spiral_path_t;
+            board_gen_is_valid  : in std_logic;
+            game_state          : in game_state_t;
+            new_board_array     : out spiral_path_t;
+            clk                 : in std_logic;
+            reset_n             : in std_logic;
+            lose_condition      : out std_logic;
+            spawn_trigger       : out std_logic;
+            last_position_index : in integer range 2 to 31;
+            
+            ball_impact_pos     : in ball_position;
+            ball_impact         : std_logic;
+            balls_removed_t     : out integer range 0 to 99;
+            match_found         : out std_logic;
+            write_board_to_mem  : out std_logic
 
-    );
+        );
 
     end component;
 

@@ -74,10 +74,46 @@ architecture rtl of butterfly_escape is
     signal player_ball_color : color_t;
 
     signal match_found: std_logic;
+    
+    signal ram_we : std_logic;
+    signal ram_re : std_logic;
+    signal ram_addr : std_logic_vector(4 downto 0);
+    signal ram_rdata : std_logic_vector(31 downto 0);
+    signal ram_wdata : std_logic_vector(31 downto 0);
 
+    signal write_ram_we    : std_logic;
+    signal write_ram_addr  : std_logic_vector(4 downto 0);
+    signal write_ram_wdata : std_logic_vector(31 downto 0);
+    signal write_done      : std_logic;
+    
+    signal read_ram_re    : std_logic;
+    signal read_ram_addr  : std_logic_vector(4 downto 0);
+
+    signal write_board : std_logic;
 
 begin
 
+    ------------------------------------------------------------------
+    -- Memory
+    ------------------------------------------------------------------
+    u_ram: entity work.memory
+        generic map (
+            AddrWidth =>  5,
+            DataWidth => 32
+        )
+        port map (
+            clk       => CLOCK_50,
+            WrEN      => ram_we,
+            RdEN      => ram_re,
+            Addr      => ram_addr,
+            dataout   => ram_rdata,
+            datain    => ram_wdata
+        );
+
+        
+    ------------------------------------------------------------------
+    -- VGA Controller
+    ------------------------------------------------------------------
     u_vga_controller: entity work.VGA_controller
         port map (
             CLK_50MHz => CLOCK_50,
@@ -92,6 +128,9 @@ begin
             ScanlineY => scanline_y
         );
 
+    ------------------------------------------------------------------
+    -- VGA Display Manager
+    ------------------------------------------------------------------
     u_vga_display: entity work.vga_display
         port map (
             clk         => CLOCK_50,
@@ -102,7 +141,25 @@ begin
             score       => score_sig,
             scanline_x  => scanline_x,
             scanline_y  => scanline_y,
+            ram_addr    => read_ram_addr,
+            ram_rdata   => ram_rdata,
+            ram_re      => read_ram_re,
             color_out   => vga_color_in
+        );
+
+    ------------------------------------------------------------------
+    -- Board to Ram
+    ------------------------------------------------------------------
+        u_board_to_ram: entity work.board_to_ram
+        port map (
+            clk         => CLOCK_50,
+            reset_n     => RESET_N,
+            board_array => shifted_board_array,
+            write_board => write_board, 
+            ram_we      => write_ram_we,
+            ram_addr    => write_ram_addr,
+            ram_wdata   => write_ram_wdata,
+            write_done  => write_done
         );
 
     ------------------------------------------------------------------
@@ -156,7 +213,9 @@ begin
             spawn_trigger       => spawn_trigger,
             last_position_index => last_position_index,
             balls_removed_t     => balls_removed,
-            match_found         => match_found
+            match_found         => match_found,
+            write_board_to_mem  => write_board
+ 
         );
     
     ------------------------------------------------------------------

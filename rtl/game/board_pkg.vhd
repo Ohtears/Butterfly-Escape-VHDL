@@ -53,6 +53,8 @@ package board_pkg is
     function is_on_path(x, y : integer; pathlookup : path_lookup_t) return boolean;
     function get_path_index(x, y : integer; pathlookup : path_lookup_t) return integer;
     function color_to_rgb(c : color_t) return std_logic_vector;  -- 12-bit RGB
+    function color_to_bits(c: color_t) return std_logic_vector; -- 3-bit RGB
+
     function spiral_path_length_bylookup(PATH_LOOKUP : path_lookup_t) return integer; -- ! DEPRICATED (we know it in the new board_gen)
     function sort_board_array(board_array : spiral_path_t) return spiral_path_t; -- ! DEPRICATED (extremely inefficent for rnd boards)
     function spiral_path_length(board_array : spiral_path_t) return integer; -- ! DEPRICATED (we know it in the new board_gen)
@@ -227,5 +229,20 @@ package body board_pkg is
         end case;
         return rgb;
     end function;
-    
+
+    function color_to_bits(c: color_t) return std_logic_vector is
+        begin
+            case c is
+                when RED       => return "000";
+                when BLUE      => return "001";
+                when GREEN     => return "010";
+                when YELLOW    => return "011";
+                when PURPLE    => return "100";
+                when SPECIAL_1 => return "101";
+                when SPECIAL_2 => return "110";
+                when others    => return "111";  -- NO_BALL
+            end case;
+        end function;
+
+
 end package body board_pkg;
