@@ -20,6 +20,7 @@ entity ball_shooting is
         shoot        : in std_logic;
         turn_left    : in std_logic;
         turn_right   : in std_logic;
+        timer_1sec   : in std_logic;
 
         spawn_color  : out color_t;
         degree_out   : out integer range -90 to 90
@@ -45,7 +46,7 @@ begin
         variable color_val : integer;
     begin
         color_val := to_integer(unsigned(lfsr_state(5 downto 0))) mod 5;
-        case color_val is -- TODO check lfsr validity
+        case color_val is
             when 0 => spawn_color <= RED;
             when 1 => spawn_color <= BLUE;
             when 2 => spawn_color <= GREEN;
@@ -54,29 +55,13 @@ begin
         end case;
     end process;
 
-    -- TODO: Merge with main fsm timer
     -- cooldown timer for shooting
-    spawn_trig: process(clk, reset_n)
-        variable cycles_per_shoot : integer;
+    spawn_trig: process(timer_1sec, game_state)
     begin
-        if reset_n = '0'then
-            shoot_counter   <= 0;
-            can_shoot   <= '0';
-        elsif rising_edge(clk) then
-            can_shoot <= '0';
-            
-            if game_state = Game then
-                -- Avoid overflow: divide first, then multiply
-                cycles_per_shoot := (50_000_000 / 1000) * SHOOT_COOLDOWN;
-                
-                if shoot_counter >= cycles_per_shoot - 1 then
-                    shoot_counter   <= 0;
-                    can_shoot <= '1';
-                else
-                    shoot_counter <= shoot_counter + 1;
-                end if;
-            else
-                shoot_counter <= 0;
+        can_shoot <= '0';
+        if game_state = Game then
+            if timer_1sec = '1' then
+                can_shoot <= '1';
             end if;
         end if;
     end process;
@@ -131,15 +116,21 @@ begin
     end process;
 
     -- degree control process
-    degree_chng_process: process(turn_left, turn_right)
+    degree_chng_process: process(clk, reset_n)
     begin
-
-        if turn_left = '1' and deg_reg > -90 then
-            deg_reg <= deg_reg - 5;
-
-        elsif turn_right = '1' and deg_reg < 90 then
-            deg_reg <= deg_reg + 5;
-
+        if reset_n = '0' then
+            deg_reg <= 0;
+            
+        elsif rising_edge(clk) then
+            if turn_left = '1' then
+                if deg_reg > -90 then
+                    deg_reg <= deg_reg - 5;
+                end if;
+            elsif turn_right = '1' then
+                if deg_reg < 90 then
+                    deg_reg <= deg_reg + 5;
+                end if;
+            end if;
         end if;
     end process;
 

@@ -66,7 +66,7 @@ begin
         variable color_val : integer;
     begin
         color_val := to_integer(unsigned(lfsr_state(31 downto 25))) mod 5;
-        case color_val is -- TODO check lfsr validity
+        case color_val is
             when 0 => spawn_color <= RED;
             when 1 => spawn_color <= BLUE;
             when 2 => spawn_color <= GREEN;
@@ -75,7 +75,7 @@ begin
         end case;
     end process;
     
-    -- TODO: Merge with main fsm timer
+    -- TODO: Merge with global timer
     -- Spawn timer: triggers spawn 
     spawn_trig: process(clk, reset_n)
         variable cycles_per_spawn : integer;

@@ -40,6 +40,7 @@ set_time_format -unit ns -decimal_places 3
 #**************************************************************
 
 create_clock -name {clk} -period "50.0 MHz" [get_ports CLOCK_50]
+create_clock -name {vgaclk} -period "50.0 MHz" [get_ports CLOCK2_50]
 
 #**************************************************************
 # Create Generated Clock

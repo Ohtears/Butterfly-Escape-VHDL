@@ -5,13 +5,13 @@ use ieee.numeric_std.all;
 entity button_ctrl is
     port (
         clk        : in  std_logic;
-        reset_n    : in  std_logic;               -- dedicated reset button
+        reset_n    : in  std_logic;
         key_raw    : in  std_logic_vector(3 downto 0);
 
-        start_p    : out std_logic;
+        start_g    : out std_logic;
         turn_left  : out std_logic;
         turn_right : out std_logic;
-        shoot_p    : out std_logic
+        shoot_ball : out std_logic
     );
 end entity;
 
@@ -39,9 +39,9 @@ begin
     ----------------------------------------------------------------
     -- Rising-edge pulse generation
     ----------------------------------------------------------------
-    start_p    <= key_sync(3) and not key_prev(3);
-    turn_left <= key_sync(0) and not key_prev(0);
-    turn_right<= key_sync(1) and not key_prev(1);
-    shoot_p   <= key_sync(2) and not key_prev(2);
+    turn_right <= key_sync(0)  and not key_prev(0);
+    shoot_ball <= key_sync(1)  and not key_prev(1);
+    start_g    <= key_sync(2)  and not key_prev(2);
+    turn_left  <= key_sync(3)  and not key_prev(3);
 
 end architecture;

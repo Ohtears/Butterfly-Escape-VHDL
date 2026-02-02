@@ -32,9 +32,10 @@ end entity;
 
 architecture rtl of vga_display is
     
-    -- State machine for RAM reading
-    type ram_state_t is (IDLE, READ_BALL, WAIT_DATA, CHECK_PIXEL);
+    -- State machine for RAM reading during Game state
+    type ram_state_t is (IDLE, REQUEST_READ, WAIT_DATA, CHECK_PIXEL);
     signal ram_state : ram_state_t;
+    signal next_ram_state : ram_state_t;
     
     -- Convert scanline coordinates to integers
     signal x_pos : integer range 0 to 2047;
@@ -44,8 +45,8 @@ architecture rtl of vga_display is
     signal current_ball_idx : unsigned(4 downto 0);
     signal ball_check_done : std_logic;
     
-    -- Current pixel color (registered for timing)
-    signal pixel_color_reg : std_logic_vector(11 downto 0);
+    -- Background color (set in IDLE, used if no ball found)
+    signal background_color : std_logic_vector(11 downto 0);
     
     -- RAM data unpacked
     signal ball_screen_x : integer range 0 to 1023;
@@ -68,8 +69,51 @@ begin
     ball_color_bits <= ram_rdata(12 downto 10);
     ball_valid <= ram_rdata(0);
     
-    -- Main rendering process (combinational for non-game states)
-    render_process: process(clk, reset_n)
+    ------------------------------------------------------------------
+    -- State Transition Logic
+    ------------------------------------------------------------------
+    state_transition: process(ram_state, current_ball_idx, ball_check_done, game_state)
+    begin
+        next_ram_state <= ram_state;
+        
+        if game_state = Game then
+
+            case ram_state is
+                when IDLE =>
+                    -- Start checking balls
+                    next_ram_state <= REQUEST_READ;
+                    
+                when REQUEST_READ =>
+                    -- Move to wait for RAM data
+                    next_ram_state <= WAIT_DATA;
+                    
+                when WAIT_DATA =>
+                    -- RAM data ready, check pixel
+                    next_ram_state <= CHECK_PIXEL;
+                    
+                when CHECK_PIXEL =>
+                    if ball_check_done = '1' then
+                        next_ram_state <= IDLE;
+                    elsif current_ball_idx >= 31 then
+                        -- Checked all balls, no match
+                        next_ram_state <= IDLE;
+                    else
+                        -- Check next ball
+                        next_ram_state <= REQUEST_READ;
+                    end if;
+                    
+                when others =>
+                    next_ram_state <= IDLE;
+            end case;
+        else
+            next_ram_state <= IDLE;
+        end if;
+    end process;
+    
+    ------------------------------------------------------------------
+    -- State Outputs (Clocked)
+    ------------------------------------------------------------------
+    state_outputs: process(clk, reset_n)
         variable temp_color : std_logic_vector(11 downto 0);
         variable v_color_out : std_logic_vector(11 downto 0);
         variable dx, dy : integer;
@@ -77,21 +121,34 @@ begin
         variable lut_x, lut_y : integer;
     begin
         if reset_n = '0' then
-            pixel_color_reg <= COLOR_BLACK;
+            color_out <= COLOR_BLACK;
             ram_state <= IDLE;
             current_ball_idx <= (others => '0');
             ball_check_done <= '0';
             ram_re <= '0';
             ram_addr <= (others => '0');
+            background_color <= COLOR_BLACK;
             
         elsif rising_edge(clk) then
+            -- Update state
+            ram_state <= next_ram_state;
+            
             v_color_out := COLOR_BLACK;
             temp_color := COLOR_BLACK;
             
             case game_state is
+                
+                ----------------------------------------------------------
+                -- INIT STATE: Title Screen
+                ----------------------------------------------------------
                 when Init =>
-                    -- Title screen rendering (no RAM needed)
-                    v_color_out := "000000000010";
+                    ram_re <= '0';  -- Don't access RAM
+                    ram_addr <= (others => '0');
+                    current_ball_idx <= (others => '0');
+                    ball_check_done <= '0';
+                    
+                    -- Render title screen
+                    v_color_out := "000000000010";  -- Very dark blue
 
                     if y_pos < 160 then
                         v_color_out := COLOR_DARK_BLUE;
@@ -169,22 +226,33 @@ begin
                         v_color_out := temp_color;
                     end if;
                     
-                    pixel_color_reg <= v_color_out;
-                    ram_re <= '0';
+                    color_out <= v_color_out;
                 
+                ----------------------------------------------------------
+                -- GAME STATE: Play Area with Balls
+                ----------------------------------------------------------
                 when Game =>
-                    -- Game rendering uses RAM for ball positions
-                    -- State machine handles RAM reads
-                    case ram_state is
+                    
+                    case next_ram_state is
+                        
+                        -- IDLE: Set background, prepare to check balls
                         when IDLE =>
-                            -- Set background
+                            -- Reset for next pixel
+                            current_ball_idx <= (others => '0');
+                            ball_check_done <= '0';
+                            ram_re <= '0';
+                            ram_addr <= (others => '0');
+
+                            -- Render background layers
                             v_color_out := COLOR_DARK_GREEN;
                             
+                            -- Board area (slightly lighter)
                             if (x_pos >= BOARD_ORIGIN_X and x_pos < BOARD_ORIGIN_X + BOARD_RENDER_WIDTH) and
                                (y_pos >= BOARD_ORIGIN_Y and y_pos < BOARD_ORIGIN_Y + BOARD_RENDER_HEIGHT) then
                                 v_color_out := "000010100000";
                             end if;
                             
+                            -- Cannon area (darker)
                             if y_pos >= BOARD_AREA_HEIGHT + MARGIN_TOP then
                                 v_color_out := "000001000000";
                             end if;
@@ -195,64 +263,73 @@ begin
                                 v_color_out := temp_color;
                             end if;
                             
-                            -- Start checking balls from RAM
-                            current_ball_idx <= (others => '0');
-                            ball_check_done <= '0';
-                            pixel_color_reg <= v_color_out;
+                            -- Save background color (used if no ball found)
+                            background_color <= v_color_out;
+                            color_out <= v_color_out;
                             
-                            -- Start first RAM read
-                            if current_ball_idx < 32 then
-                                ram_addr <= std_logic_vector(current_ball_idx);
-                                ram_re <= '1';
-                                ram_state <= WAIT_DATA;
-                            end if;
+                        -- REQUEST_READ: Issue RAM read for current ball
+                        when REQUEST_READ =>
+                            ram_addr <= std_logic_vector(current_ball_idx);
+                            ram_re <= '1';
+                            -- Keep previous pixel color
                             
+                        -- WAIT_DATA: Wait for RAM to return data
                         when WAIT_DATA =>
-                            -- Wait one cycle for RAM read
-                            ram_re <= '0';
-                            ram_state <= CHECK_PIXEL;
+                            ram_re <= '0';  -- Deassert read enable
+                            -- Keep previous pixel color
+                            -- RAM data will be valid next cycle
                             
+                        -- CHECK_PIXEL: Check if current pixel is inside this ball
                         when CHECK_PIXEL =>
-                            -- Check if current pixel is inside this ball
-                            if ball_valid = '1' then
+                            ram_re <= '0';
+                            
+                            if ball_valid = '1' and ball_check_done = '0' then
                                 -- Compute offset from ball center
-
-                                    dx := x_pos - ball_screen_x;
-                                    dy := y_pos - ball_screen_y;
-                                    dx_abs := abs(dx);
-                                    dy_abs := abs(dy);
+                                dx := x_pos - ball_screen_x;
+                                dy := y_pos - ball_screen_y;
+                                dx_abs := abs(dx);
+                                dy_abs := abs(dy);
+                                
+                                -- Fast bounding box check
+                                if dx_abs <= BALL_RADIUS and dy_abs <= BALL_RADIUS then
+                                    -- Inside bounding box, check circle LUT
+                                    lut_x := dx + BALL_RADIUS;
+                                    lut_y := dy + BALL_RADIUS;
                                     
-                                    -- Fast bounding box check
-                                    if dx_abs <= BALL_RADIUS and dy_abs <= BALL_RADIUS then
-                                        -- Inside bounding box, check circle LUT
-                                        lut_x := dx + BALL_RADIUS;
-                                        lut_y := dy + BALL_RADIUS;
-                                        
-                                        if lut_x >= 0 and lut_x <= 50 and lut_y >= 0 and lut_y <= 50 then
-                                            if CIRCLE_LUT(lut_x, lut_y) = '1' then
-                                                -- Inside circle! Use ball color
-                                                pixel_color_reg <= get_ball_color(ball_color_bits);
-                                                ball_check_done <= '1';
-                                            end if;
+                                    if lut_x >= 0 and lut_x <= 50 and lut_y >= 0 and lut_y <= 50 then
+                                        if CIRCLE_LUT(lut_x, lut_y) = '1' then
+                                            -- Inside circle! Draw ball
+                                            color_out <= get_ball_color(ball_color_bits);
+                                            ball_check_done <= '1';
                                         end if;
                                     end if;
+                                end if;
                             end if;
                             
-                            -- Move to next ball if not done
-                            if ball_check_done = '0' and current_ball_idx < 31 then
+                            -- If no ball found yet, move to next ball
+                            if ball_check_done = '0' then
                                 current_ball_idx <= current_ball_idx + 1;
-                                ram_addr <= std_logic_vector(current_ball_idx + 1);
-                                ram_re <= '1';
-                                ram_state <= WAIT_DATA;
-                            else
-                                ram_state <= IDLE;
+                            end if;
+                            
+                            -- If checked all balls and no match, use background
+                            if ball_check_done = '0' and current_ball_idx >= 31 then
+                                color_out <= background_color;
                             end if;
                             
                         when others =>
-                            ram_state <= IDLE;
+                            ram_re <= '0';
+                            color_out <= background_color;
                     end case;
 
+                ----------------------------------------------------------
+                -- WIN STATE: Victory Screen
+                ----------------------------------------------------------
                 when WIN =>
+                    ram_re <= '0';
+                    ram_addr <= (others => '0');
+                    current_ball_idx <= (others => '0');
+                    ball_check_done <= '0';
+                    
                     if y_pos < 120 then
                         v_color_out := "111111110000";
                     elsif y_pos < 240 then
@@ -289,10 +366,17 @@ begin
                         v_color_out := temp_color;
                     end if;
                     
-                    pixel_color_reg <= v_color_out;
-                    ram_re <= '0';
+                    color_out <= v_color_out;
                     
+                ----------------------------------------------------------
+                -- LOSE STATE: Game Over Screen
+                ----------------------------------------------------------
                 when LOSE =>
+                    ram_re <= '0';
+                    ram_addr <= (others => '0');
+                    current_ball_idx <= (others => '0');
+                    ball_check_done <= '0';
+                    
                     if y_pos < 160 then
                         v_color_out := "100000000000";
                     elsif y_pos < 320 then
@@ -319,16 +403,14 @@ begin
                         v_color_out := temp_color;
                     end if;
                     
-                    pixel_color_reg <= v_color_out;
-                    ram_re <= '0';
+                    color_out <= v_color_out;
                     
                 when others =>
-                    pixel_color_reg <= COLOR_BLACK;
                     ram_re <= '0';
+                    color_out <= COLOR_BLACK;
+                    
             end case;
         end if;
     end process;
-    
-    color_out <= pixel_color_reg;
 
 end architecture;

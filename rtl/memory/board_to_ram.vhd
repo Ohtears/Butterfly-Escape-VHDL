@@ -31,9 +31,10 @@ architecture rtl of board_to_ram is
     
     type state_t is (IDLE, WRITE_BALL, DONE);
     signal state : state_t;
+    signal next_state : state_t;
     
     signal write_idx : unsigned(4 downto 0);
-    
+
     -- Helper function to convert board coordinates to screen coordinates
     function board_to_screen_x_calc(board_x: integer) return integer is
     begin
@@ -53,6 +54,30 @@ architecture rtl of board_to_ram is
     
     
 begin
+    state_change: process(write_board, write_idx, state)
+    begin
+        next_state <= state;
+
+        case state is
+
+            when IDLE => 
+                if write_board = '1' then
+                    next_state <= WRITE_BALL;
+                end if;
+                
+            when WRITE_BALL => 
+                if write_idx = 31 then
+                    next_state <= DONE;
+                end if;
+                
+            when DONE => 
+                next_state <= IDLE;
+
+            when others => 
+                next_state <= IDLE;
+
+        end case;
+    end process;
 
     process(clk, reset_n)
         variable screen_x : integer range 0 to 1023;
@@ -69,17 +94,17 @@ begin
             write_done <= '0';
             
         elsif rising_edge(clk) then
-            case state is
+            state <= next_state;
+
+            case next_state is
+
                 when IDLE =>
                     write_done <= '0';
                     ram_we <= '0';
-                    
-                    if write_board = '1' then
-                        write_idx <= (others => '0');
-                        state <= WRITE_BALL;
-                    end if;
+                    write_idx <= (others => '0');
                     
                 when WRITE_BALL =>
+
                     -- Get current ball data
                     if board_array(to_integer(write_idx)).x = -1 or 
                        board_array(to_integer(write_idx)).y = -1 then
@@ -110,21 +135,12 @@ begin
                     
                     ram_addr <= std_logic_vector(write_idx);
                     ram_we <= '1';
-                    
-                    -- Move to next ball
-                    if write_idx = 31 then
-                        state <= DONE;
-                    else
-                        write_idx <= write_idx + 1;
-                    end if;
-                    
+
+                    write_idx <= write_idx + 1;
+
                 when DONE =>
                     ram_we <= '0';
                     write_done <= '1';
-                    state <= IDLE;
-                    
-                when others =>
-                    state <= IDLE;
             end case;
         end if;
     end process;

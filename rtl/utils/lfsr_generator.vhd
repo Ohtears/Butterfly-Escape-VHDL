@@ -18,7 +18,7 @@ entity lfsr_generator is
         seed_in    : in  std_logic_vector(31 downto 0);
         
         rand_out   : out std_logic_vector(31 downto 0);
-        rand_valid : out std_logic   -- '1' when output is valid
+        rand_valid : out std_logic   -- ? '1'  when output is valid: (no longer used)  
     );
 end entity lfsr_generator;
 

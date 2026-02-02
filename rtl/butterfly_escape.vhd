@@ -37,15 +37,30 @@ entity butterfly_escape is
         VGA_HS     : out std_logic;
         VGA_VS     : out std_logic
 
+		-- -- SDRAM outputs
+		-- DRAM_ADDR  : out std_logic_vector (12 downto 0);
+		-- DRAM_BA	   : out std_logic_vector (1 downto 0); 
+		-- DRAM_CAS_N : out std_logic;
+		-- DRAM_CK    : out std_logic;
+		-- DRAM_CL    : out std_logic;
+		-- DRAM_CS_N  : out std_logic;
+		-- DRAM_DQ	   : inout std_logic_vector(15 downto 0);
+		-- DRAM_LDQM  : out std_logic;
+		-- DRAM_RAS_N : out std_logic;
+		-- DRAM_UDQM  : out std_logic;
+		-- DRAM_WE_N  : out std_logic;
+
     );
 end entity;
 
 architecture rtl of butterfly_escape is
 
     -- Constants
-    constant TRAJECTORY_CYCLES : integer := 100000;
+    constant CLOCK_FREQUENCY   : integer := 50_000_000;
+    constant TRAJECTORY_CYCLES : integer := 100_000;
     
     -- Signals to connect submodules
+
     signal vga_color_in : std_logic_vector(11 downto 0);
     signal scanline_x   : std_logic_vector(10 downto 0);
     signal scanline_y   : std_logic_vector(10 downto 0);
@@ -53,17 +68,13 @@ architecture rtl of butterfly_escape is
     signal degree_sig          : integer range -90 to 90;
     signal generated_board_array         : spiral_path_t;
     signal score_sig           : integer range 0 to 99;
-    signal time_sig            : integer range 0 to 99;
+    signal game_time_sig            : integer range 0 to 99;
     signal random_32bit          : std_logic_vector(31 downto 0);
     signal shifted_board_array : spiral_path_t;
     signal board_is_valid      : std_logic;
 
-
-    signal random_is_valid     : std_logic; -- this signal hasn't been used 
-
     
     signal lose_condition      : std_logic;
-    signal spawn_trigger       : std_logic; -- this signal hasn't been used 
 
     signal last_position_index : integer range 2 to 31;
 
@@ -75,23 +86,45 @@ architecture rtl of butterfly_escape is
 
     signal match_found: std_logic;
     
-    signal ram_we : std_logic;
-    signal ram_re : std_logic;
-    signal ram_addr : std_logic_vector(4 downto 0);
-    signal ram_rdata : std_logic_vector(31 downto 0);
-    signal ram_wdata : std_logic_vector(31 downto 0);
-
-    signal write_ram_we    : std_logic;
-    signal write_ram_addr  : std_logic_vector(4 downto 0);
-    signal write_ram_wdata : std_logic_vector(31 downto 0);
-    signal write_done      : std_logic;
-    
-    signal read_ram_re    : std_logic;
-    signal read_ram_addr  : std_logic_vector(4 downto 0);
-
+    signal ram_we    : std_logic := '0';
+    signal ram_re    : std_logic := '0';
+    signal ram_raddr  : std_logic_vector(4 downto 0) := (others => '0');
+    signal ram_waddr  : std_logic_vector(4 downto 0) := (others => '0');
+    signal ram_rdata : std_logic_vector(31 downto 0) := (others => '0');
+    signal ram_wdata : std_logic_vector(31 downto 0) := (others => '0');
+    signal write_done: std_logic;
     signal write_board : std_logic;
 
+
+    -- timer signals
+    signal timer_500ms : std_logic;
+    signal timer_1sec : std_logic;
+    signal timer_2sec : std_logic;
+
+    -- push button signals
+    signal start_game : std_logic;
+    signal shoot_ball : std_logic;
+    signal turn_left  : std_logic;
+    signal turn_right : std_logic;
+
+
 begin
+
+    ------------------------------------------------------------------
+    -- Timer
+    ------------------------------------------------------------------
+    u_timer: entity work.global_timer
+        generic map (
+            CLK_FREQ_HZ => CLOCK_FREQUENCY
+        )
+        port map (
+            clk          => CLOCK_50,
+            reset_n      => RESET_N,
+            enable       => '1',
+            tick_500ms   => timer_500ms,
+            tick_1s      => timer_1sec,
+            tick_2s      => timer_2sec
+        );
 
     ------------------------------------------------------------------
     -- Memory
@@ -102,15 +135,31 @@ begin
             DataWidth => 32
         )
         port map (
-            clk       => CLOCK_50,
-            WrEN      => ram_we,
-            RdEN      => ram_re,
-            Addr      => ram_addr,
-            dataout   => ram_rdata,
-            datain    => ram_wdata
-        );
+            clk        => CLOCK_50,
+            WrEN       => ram_we,
+            RdEN       => ram_re,
+            read_addr  => ram_raddr,
+            write_addr => ram_waddr,
+            dataout    => ram_rdata,
+            datain     => ram_wdata
 
+        );
         
+    ------------------------------------------------------------------
+    -- Board to Ram
+    ------------------------------------------------------------------
+    u_board_to_ram: entity work.board_to_ram
+    port map (
+        clk         => CLOCK_50,
+        reset_n     => RESET_N,
+        board_array => shifted_board_array,
+        write_board => write_board, 
+        ram_we      => ram_we,
+        ram_addr    => ram_waddr,
+        ram_wdata   => ram_wdata,
+        write_done  => write_done
+    );
+
     ------------------------------------------------------------------
     -- VGA Controller
     ------------------------------------------------------------------
@@ -141,25 +190,10 @@ begin
             score       => score_sig,
             scanline_x  => scanline_x,
             scanline_y  => scanline_y,
-            ram_addr    => read_ram_addr,
+            ram_addr    => ram_raddr,
             ram_rdata   => ram_rdata,
-            ram_re      => read_ram_re,
+            ram_re      => ram_re,
             color_out   => vga_color_in
-        );
-
-    ------------------------------------------------------------------
-    -- Board to Ram
-    ------------------------------------------------------------------
-        u_board_to_ram: entity work.board_to_ram
-        port map (
-            clk         => CLOCK_50,
-            reset_n     => RESET_N,
-            board_array => shifted_board_array,
-            write_board => write_board, 
-            ram_we      => write_ram_we,
-            ram_addr    => write_ram_addr,
-            ram_wdata   => write_ram_wdata,
-            write_done  => write_done
         );
 
     ------------------------------------------------------------------
@@ -172,7 +206,8 @@ begin
             game_state      => game_state_sig,
             balls_removed   => balls_removed,
             score           => score_sig,
-            time_sec        => time_sig,
+            timer_1sec      => timer_1sec,
+            time_sec        => game_time_sig,
             board_is_valid  => board_is_valid,
             lose_condition  => lose_condition
 
@@ -185,7 +220,7 @@ begin
         port map (
             clk              => CLOCK_50,
             reset_n          => RESET_N,
-            start_generation => Key(0),
+            start_generation => start_game,
             random_mode      => SW(0),
             lfsr_state       => random_32bit,
             board_array      => generated_board_array,
@@ -210,7 +245,6 @@ begin
             lose_condition      => lose_condition,
             ball_impact_pos     => ball_impact_position,
             ball_impact         => ball_impact,
-            spawn_trigger       => spawn_trigger,
             last_position_index => last_position_index,
             balls_removed_t     => balls_removed,
             match_found         => match_found,
@@ -226,12 +260,13 @@ begin
             clk                 => CLOCK_50,
             reset_n             => RESET_N,
             lfsr_state          => random_32bit,
-            shoot               => Key(0),
-            turn_left           => Key(1),
-            turn_right          => Key(2),
+            shoot               => shoot_ball,
+            turn_left           => turn_left,
+            turn_right          => turn_right,
             game_state          => game_state_sig,
             spawn_color         => player_ball_color,
-            degree_out          => degree_sig
+            degree_out          => degree_sig,
+            timer_1sec          => timer_1sec
 
         );
     ------------------------------------------------------------------
@@ -261,9 +296,7 @@ begin
             enable      => '1',
             seed_load   => '0',
             seed_in     =>  x"00000000",
-            rand_out    => random_32bit,
-            rand_valid  => random_is_valid
-
+            rand_out    => random_32bit
         );
 
     ------------------------------------------------------------------
@@ -279,7 +312,8 @@ begin
             game_state   => game_state_sig,
             degree       => degree_sig,
             LEDR         => LEDR,
-            match_found  => match_found
+            match_found  => match_found,
+            timer_500ms  => timer_500ms
         );
 
     ------------------------------------------------------------------
@@ -287,12 +321,9 @@ begin
     ------------------------------------------------------------------
     u_seven_seg: entity work.seven_seg_driver
         port map (
-            clk         => CLOCK_50,
-            reset_n     => RESET_N,
             game_state  => game_state_sig,
-            degree      => degree_sig,
             score       => score_sig,
-            time_passed => time_sig,
+            time_passed => game_time_sig,
             HEX5        => HEX5,
             HEX4        => HEX4,
             HEX3        => HEX3,
@@ -300,5 +331,19 @@ begin
             HEX1        => HEX1,
             HEX0        => HEX0
         );
-        
+
+    ------------------------------------------------------------------
+    -- Push Button Controls
+    ------------------------------------------------------------------
+    u_button_cntrl: entity work.button_ctrl
+        port map (
+            clk         => CLOCK_50,
+            reset_n     => RESET_N,
+            key_raw     => Key,
+            start_g     => start_game,
+            shoot_ball  => shoot_ball,
+            turn_left   => turn_left,
+            turn_right  => turn_right
+    );
+
 end architecture;

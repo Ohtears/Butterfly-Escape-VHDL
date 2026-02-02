@@ -60,6 +60,15 @@ architecture testbench of ball_shooting_tb is
     signal match_found : std_logic;
     signal balls_removed : integer range 0 to 99;
 
+    signal timer_1sec : std_logic;
+    
+    signal ram_we : std_logic;
+    signal ram_re : std_logic;
+    signal ram_addr : std_logic_vector(4 downto 0);
+    signal ram_rdata : std_logic_vector(31 downto 0);
+    signal ram_wdata : std_logic_vector(31 downto 0);
+
+
     -- Helper procedures
 
     procedure print_visual_board is
@@ -169,7 +178,8 @@ architecture testbench of ball_shooting_tb is
             time_sec         : out integer range 0 to 99;
             lose_condition   : in std_logic;
             board_is_valid   : in std_logic;
-            balls_removed    : in integer range 0 to 99
+            balls_removed    : in integer range 0 to 99;
+            timer_1sec       : in std_logic
 
         );
     
@@ -234,8 +244,24 @@ architecture testbench of ball_shooting_tb is
             time_sec            => time_sec,
             lose_condition      => lose_condition,
             board_is_valid      => board_is_valid,
-            balls_removed       => balls_removed
+            balls_removed       => balls_removed,
+            timer_1sec          => timer_1sec
         );
+
+    u_ram: entity work.memory
+        generic map (
+            AddrWidth =>  5,
+            DataWidth => 32
+        )
+        port map (
+            clk       => clk,
+            WrEN      => ram_we,
+            RdEN      => ram_re,
+            Addr      => ram_addr,
+            dataout   => ram_rdata,
+            datain    => ram_wdata
+        );
+
 
     -- Clock 
     clk_process: process

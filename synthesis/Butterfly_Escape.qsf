@@ -494,6 +494,9 @@ set_global_assignment -name PROJECT_IP_REGENERATION_POLICY ALWAYS_REGENERATE_IP
 set_global_assignment -name TIMING_ANALYZER_MULTICORNER_ANALYSIS ON
 set_global_assignment -name NUM_PARALLEL_PROCESSORS 16
 set_global_assignment -name POWER_USE_PVA OFF
+set_global_assignment -name VHDL_FILE ../rtl/core/global_timer.vhd
+set_global_assignment -name VHDL_FILE ../rtl/io/button_ctrl.vhd
+set_global_assignment -name VHDL_FILE ../rtl/memory/board_to_ram.vhd
 set_global_assignment -name VHDL_FILE ../rtl/io/led_manager.vhd
 set_global_assignment -name VHDL_FILE ../rtl/io/seven_seg_driver.vhd
 set_global_assignment -name VHDL_FILE ../rtl/graphics/graphics_pkg.vhd

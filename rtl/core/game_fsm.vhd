@@ -14,6 +14,7 @@ entity game_fsm is
         lose_condition  : in std_logic;
         board_is_valid  : in std_logic;
         balls_removed   : in integer range 0 to 99;
+        timer_1sec      : in std_logic;
 
         score           : out integer range 0 to 99; 
         time_sec        : out integer range 0 to 99;
@@ -26,33 +27,11 @@ architecture rtl of game_fsm is
 
     signal score_reg           : integer range 0 to 99   := 0;
     signal time_reg            : integer range 0 to 99   := 0;
-    
-    -- 1 Hz timer (50 MHz)
-    signal sec_cnt             : unsigned(25 downto 0) := (others => '0');
-    signal sec_tick            : std_logic             := '0';
-    
+        
     signal state               : game_state_t;
     signal NEXT_STATE          : game_state_t;
 
 begin
-    ------------------------------------------------------------------
-    -- 1 second tick
-    ------------------------------------------------------------------
-    timer_process: process(clk, reset_n)
-    begin
-        if reset_n = '0'then
-            sec_cnt      <= (others => '0');
-            sec_tick     <= '0';
-        elsif rising_edge(clk) then
-            if sec_cnt = 50_000_000 then
-                sec_cnt  <= (others => '0');
-                sec_tick <= '1';
-            else
-                sec_cnt  <= sec_cnt + 1;
-                sec_tick <= '0';
-            end if;
-        end if;
-    end process;
 
     ------------------------------------------------------------------
     -- Score Manager
@@ -60,7 +39,7 @@ begin
 
     score_mng: process(balls_removed)
     begin 
-        score_reg <= balls_removed;
+        score_reg <= balls_removed; -- for every ball removed we get 1 score
     
     end process;    
     ------------------------------------------------------------------
@@ -71,13 +50,24 @@ begin
     begin
         if reset_n = '0'then
             state     <= Init;
+            time_reg  <= 0;
 
         elsif rising_edge(clk) then
             state <= NEXT_STATE;
+
+            if NEXT_STATE = Game then
+                -- Time
+                if timer_1sec = '1' then
+                    time_reg <= time_reg + 1;
+                end if;
+            else
+                time_reg <= 0;
+            end if;
+
         end if;
     end process;
     
-    fsm_process: process(state, lose_condition, board_is_valid)
+    fsm_process: process(state, lose_condition, board_is_valid, score_reg)
     begin
         NEXT_STATE <= state;
 
@@ -98,11 +88,6 @@ begin
                     NEXT_STATE <= Win;
                 else 
                     NEXT_STATE <= Game;
-                end if;
-
-                -- Time
-                if sec_tick = '1' then
-                    time_reg <= time_reg + 1;
                 end if;
 
             when Lose => 

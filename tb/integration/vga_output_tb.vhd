@@ -16,10 +16,10 @@ architecture sim of vga_output_tb is
     -- Signals
     signal clk        : std_logic := '0';
     signal reset_n    : std_logic := '1';
-    signal start_p    : std_logic := '0';
-    signal turn_left  : std_logic := '0';
-    signal turn_right : std_logic := '0';
-    signal shoot_p    : std_logic := '0';
+    signal start_p    : std_logic := '1';
+    signal turn_left  : std_logic := '1';
+    signal turn_right : std_logic := '1';
+    signal shoot_p    : std_logic := '1';
     signal random_board_gen : std_logic := '0';
     signal LEDR       : std_logic_vector(9 downto 0);
     signal HEX5       : std_logic_vector(6 downto 0);
@@ -34,6 +34,15 @@ architecture sim of vga_output_tb is
     signal VGA_HS     : std_logic;
     signal VGA_VS     : std_logic;
     
+    
+    signal ram_we    : std_logic := '0';
+    signal ram_re    : std_logic := '0';
+    signal ram_addr  : std_logic_vector(4 downto 0) := (others => '0');
+    signal ram_rdata : std_logic_vector(31 downto 0) := (others => '0');
+    signal ram_wdata : std_logic_vector(31 downto 0) := (others => '0');
+    signal write_done: std_logic;
+    signal write_board : std_logic;
+
     signal sim_done   : boolean := false;
     
     -- Function to convert RGB to grayscale for easier viewing
@@ -72,10 +81,10 @@ begin
             CLOCK_50         => clk,
             CLOCK2_50        => '0',
             reset_n          => reset_n,
-            Key(0)           => start_p,
-            Key(1)           => turn_left,
-            Key(2)           => turn_right,
-            Key(3)           => shoot_p,
+            Key(3)           => turn_left,
+            Key(2)           => start_p,
+            Key(1)           => shoot_p,
+            Key(0)           => turn_right,
             SW               => (0 => random_board_gen, others => '0'),
             LEDR             => LEDR,
             HEX5             => HEX5,
@@ -103,14 +112,14 @@ begin
 
         report "Starting VGA test - INIT state";
         
-        wait for 50 ms;
-        -- Stay in INIT state for 2 frames (2 * 16.7ms = 33.4ms)
+        wait for 1 ms;
+        -- Stay in INIT state
         -- This will render the title screen
         
         report "Pressing START button to enter GAME state";
-        start_p <= '1';
-        wait for 1 ms;
         start_p <= '0';
+        wait for 1 ms;
+        start_p <= '1';
 
         wait for 100 ms;
 
@@ -139,7 +148,7 @@ begin
         -- Helper to check if we are in visible time (not blanking)
         variable is_visible : boolean;
     begin
-        -- wait until reset_n = '1';
+        wait until reset_n = '1';
 
         file_open(output_file, "vga_output.txt", write_mode);
         
