@@ -6,86 +6,238 @@ use work.graphics_pkg.all;
 use ieee.numeric_std.all;
 use work.board_pkg.all;
 
--- TODO synthesize with the ball colors to see if it works. then start optimziing by ram access.
-
 entity vga_display is 
     port (
-        clk         : in  std_logic;
-        reset_n     : in  std_logic;
+        clk           : in  std_logic;
+        reset_n       : in  std_logic;
         
-        degree      : in  integer range -90 to 90;
-        score       : in  integer range 0 to 99;
-        game_state  : in  game_state_t;
-        board_array : in  spiral_path_t;
+        degree        : in  integer range -90 to 90;
+        score         : in  integer range 0 to 99;
+        game_state    : in  game_state_t;
+        
+        board_array   : in  spiral_path_t;
+        board_changed : in  std_logic;
+        ram_is_ready  : in  std_logic; -- active high when ram has the latest valid board data
+        
+        -- RAM inputs/outputs
+        ram_read_data : in  std_logic_vector(31 downto 0);
+        ram_read_en   : out std_logic;
+        ram_read_addr : out std_logic_vector(4 downto 0);
+        
+        -- VGA inputs/outputs
+        scanline_x    : in  std_logic_vector(10 downto 0);
+        scanline_y    : in  std_logic_vector(10 downto 0);
 
-        board_changed : in std_logic;
-        
-        -- VGA inputs from controller
-        scanline_x  : in  std_logic_vector(10 downto 0);
-        scanline_y  : in  std_logic_vector(10 downto 0);
-        
-        -- VGA color output
-        color_out   : out std_logic_vector(11 downto 0)
+        color_out     : out std_logic_vector(11 downto 0)
+
     );
 end entity;
 
 architecture rtl of vga_display is
     
     -- Convert scanline coordinates to integers
-    signal x_pos : integer range 0 to 2047; --TODO Reduce size or convert to bits for arithmetic operations to be feasible.
+    signal x_pos : integer range 0 to 2047; -- TODO Reduce size or convert to bits for arithmetic operations to be feasible.
     signal y_pos : integer range 0 to 2047;
+
+    type ram_read_state_t is (IDLE, READING, CACHE_IS_VALID, BUFFER_SWAP, READY_TO_SWAP);
+    signal ram_state      : ram_read_state_t;
+    signal next_ram_state : ram_read_state_t;
     
-    -- Helper function to convert color_t enum to integer
-    function color_to_int(c: color_t) return integer is
-    begin
-        case c is
-            when RED       => return 0;
-            when BLUE      => return 1;
-            when GREEN     => return 2;
-            when YELLOW    => return 3;
-            when PURPLE    => return 4;
-            when SPECIAL_1 => return 5;
-            when SPECIAL_2 => return 6;
-            when NO_BALL   => return 7;
-            when others    => return 7;
-        end case;
-    end function;
+    signal ram_read_idx : unsigned(4 downto 0);
+
+    type board_cache_t is array (0 to 31) of std_logic_vector(31 downto 0);
+    signal cache_valid : std_logic;
+    signal ball_cache_A : board_cache_t;
+    signal ball_cache_B : board_cache_t;
+
+
+    signal in_vblank      : std_logic;
+    signal raw_vblank : std_logic;
+
+    signal display_buffer : std_logic := '0';  -- 0 = Display A, 1 = Display B
+    signal update_buffer  : std_logic := '1';  -- Opposite of display_buffer
     
 begin
 
     x_pos <= to_integer(unsigned(scanline_x));
     y_pos <= to_integer(unsigned(scanline_y));
+
+    -- ? we use vertical blanking because thats where we have the most time to update the board until the next frame arrives
+    raw_vblank <= '1' when (y_pos = 479) and (x_pos = 639) else '0'; 
+
+    blank_reg: process (reset_n, clk)
+    begin
+        if reset_n = '0' then
+            in_vblank <= '0';
+
+        elsif rising_edge(clk) then
+            -- in_vblank becomes high 1 clock later (during the blank period)
+            if (raw_vblank = '1') then
+                in_vblank <= '1';
+            else
+                in_vblank <= '0';
+            end if;
+        end if;
+    end process;
+
+    ram_state_transition: process(ram_state, ram_is_ready, ram_read_idx, in_vblank)
+    begin
+        next_ram_state <= ram_state;
+
+        case ram_state is
+
+            when IDLE => 
+                if ram_is_ready = '1' then
+                    next_ram_state <= READING;
+                end if;
+                
+            when READING =>                 
+                if ram_read_idx = 31 then
+                    next_ram_state <= READY_TO_SWAP;
+                end if;
+
+            when READY_TO_SWAP => 
+                if in_vblank = '1' then
+                    next_ram_state <= BUFFER_SWAP;
+                end if;
+
+            when BUFFER_SWAP => 
+                next_ram_state <= CACHE_IS_VALID;
+
+                -- I have used two buffers to make sure that the screen doesn't flicker when I am changing the cache 
+                -- During the cache change, the cache is invalid so I added another cache so they swap to each other when the other one is invalid.
+                -- to ensure that during the swap there is no flickering i swap it at when vertical blanking is active high. 
+
+
+            when CACHE_IS_VALID => 
+                if ram_is_ready = '1' then 
+                    next_ram_state <= READING;
+                end if;
+
+                -- The reason i have done this approach by transiting to READING state directly
+                --  is that i want to save the time of when the ram is busy updating itself and
+                --  when it comes active high again i start reading from it.
+
+                -- This used to be if board_changed = '1' which made me wait for ram to finish
+                --  writing then to start writing my cache and i would waste 32 cycles here waiting for ram to
+                --  finish writing which wasn't nessecary because we already have cache.
+
+                -- I also could have elinimated this state and used IDLE instead but i want to seperate the starting state.
+
+            when others => 
+                next_ram_state <= IDLE;
+
+        end case;
+    end process;
+
+    ram_clk_proc: process(clk, reset_n)
+    begin
+        if reset_n = '0' then
+            ram_read_en <= '0';
+            ram_read_addr <= (others => '0');
+            ram_read_idx <= (others => '0');
+            cache_valid <= '0';
+            display_buffer <= '0';  -- Display A
+            update_buffer <= '1';   -- Update B
+            ball_cache_A <= (others => (others => '0'));
+            ball_cache_B <= (others => (others => '0'));
+            ram_state <= IDLE;
+
+        elsif rising_edge(clk) then
+
+            ram_state <= next_ram_state;
+
+            case next_ram_state is
+            
+                when IDLE =>
+                    ram_read_en <= '1';
+                    ram_read_addr <= (others => '0');
+                    ram_read_idx <= (others => '0');
+                    cache_valid <= '0';
+                    display_buffer <= '0';  -- Display A
+                    update_buffer <= '1';   -- Update B
+                    ball_cache_A <= (others => (others => '0'));
+                    ball_cache_B <= (others => (others => '0'));
+
+                when READING =>
+                    ram_read_en <= '1';
+                    ram_read_addr <= std_logic_vector(ram_read_idx);
+                    
+                    if update_buffer = '0' then
+                        ball_cache_A(to_integer(ram_read_idx)) <= ram_read_data;
+                    else
+                        ball_cache_B(to_integer(ram_read_idx)) <= ram_read_data;
+                    end if;
+                    
+                    ram_read_idx <= ram_read_idx + 1;
+
+                when READY_TO_SWAP =>
+                    ram_read_en <= '0';
+                    ram_read_addr <= (others => '0');
+                    ram_read_idx <= (others => '0');
+                    -- we wait here until in_vblank = '1'
+                
+                when BUFFER_SWAP =>
+                    ram_read_en <= '0';
+                    ram_read_addr <= (others => '0');
+                    ram_read_idx <= (others => '0');
+
+                    -- Atomic swap during vertical blanking
+                    display_buffer <= update_buffer;
+                    update_buffer <= display_buffer;
+                    cache_valid <= '1'; --! skeptical about this one
+
+
+                when CACHE_IS_VALID => 
+                    ram_read_en <= '0';
+                    ram_read_addr <= (others => '0');
+                    ram_read_idx <= (others => '0');
+                    cache_valid <= '1';
+
+                when others => 
+                    ram_read_en <= '0';
+                    ram_read_addr <= (others => '0');
+                    ram_read_idx <= (others => '0');
+                    cache_valid <= '0';
+                    display_buffer <= '0';  -- Display A
+                    update_buffer <= '1';   -- Update B
+                    ball_cache_A <= (others => (others => '0'));
+                    ball_cache_B <= (others => (others => '0'));
+
+            end case;
+        end if;
+    end process;
     
-    render_process: process(x_pos, y_pos, game_state, degree, board_array, score)
-        variable temp_color : std_logic_vector(11 downto 0);
-        variable v_color_out : std_logic_vector(11 downto 0);
-        variable ball_color : std_logic_vector(11 downto 0);
-        variable path_drawn : boolean;
-        variable ball_drawn : boolean;
-        variable color_int : integer;
-        variable path_found : boolean;
-        variable screen_x, screen_y: integer;
-        variable dist_sq: integer;
-        variable inner_radius_sq: integer;
-        variable outer_radius_sq: integer;
-        variable screen_x1, screen_y1, screen_x2, screen_y2 : integer;
+    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer)
+    variable temp_color : std_logic_vector(11 downto 0);
+    variable v_color_out : std_logic_vector(11 downto 0);
+    variable ball_color : std_logic_vector(11 downto 0);
+    variable ball_data : std_logic_vector(31 downto 0);
+    variable color_int : integer;
+    variable path_found : boolean;
+    variable screen_x, screen_y: integer;
+    variable screen_x1, screen_y1, screen_x2, screen_y2 : integer;
+    variable active_cache : board_cache_t;
+    variable dx, dy, dist_sq : integer;
+
     begin
         v_color_out := COLOR_BLACK;
         temp_color := COLOR_BLACK;
         ball_color := (others => '0');
-        path_drawn := false;
-        ball_drawn := true;
         color_int := 0;
         path_found := false;
         screen_x := 0;
         screen_y := 0;
-        dist_sq := 0;
-        inner_radius_sq := 0;
-        outer_radius_sq := 0;
         screen_x1 := 0;
         screen_y1 := 0;
         screen_x2 := 0;
         screen_y2 := 0;
+
+        if display_buffer = '0' then
+            active_cache := ball_cache_A;
+        else
+            active_cache := ball_cache_B;
+        end if;
 
         case game_state is
             when Init =>
@@ -213,61 +365,39 @@ begin
                         exit;
                     end if;
                 end loop;
-                
-                -- Draw the balls on top of the path lines
-                -- Iterate through positions and render balls
-                ball_drawn := false;
-                for i in 0 to MAX_PATH_LENGTH-1 loop
-                    -- Stop if we encounter an invalid position
-                    exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
-                    
-                    -- Convert color enum to integer for rendering
-                    color_int := color_to_int(board_array(i).ball.color);
-                    
-                    screen_x := SCREEN_X_ROM(board_array(i).x, board_array(i).y);
-                    screen_y := SCREEN_Y_ROM(board_array(i).x, board_array(i).y);
+        
+                -- Ball rendering from DISPLAY BUFFER ONLY
+                if cache_valid = '1' then
+                    for i in 0 to MAX_PATH_LENGTH - 1 loop
+                        ball_data := active_cache(i);  -- Read from stable display buffer
+                        
+                        -- [31:22] = screen_x (10 bits)
+                        -- [21:12] = screen_y (10 bits)
+                        -- [11:9] = color (3 bits)
+                        -- [8:1]   = unused
+                        -- [0]     = valid (1 bit)
 
-                    -- Render ball if it's not NO_BALL
-                    if color_int /= 7 then
-                        ball_color := render_ball(x_pos, y_pos, 
-                                                 screen_x, 
-                                                 screen_y,
-                                                 color_int);
+                        -- Unpack
+                        color_int := to_integer(unsigned(ball_data(11 downto 9)));
+                        screen_y  := to_integer(unsigned(ball_data(21 downto 12)));
+                        screen_x  := to_integer(unsigned(ball_data(31 downto 22)));
                         
-                        if ball_color /= COLOR_BLACK then
-                            v_color_out := ball_color;
-                            ball_drawn := true;
-                            exit; -- Found a ball at this pixel, no need to check more
-                        end if;                    end if;
-                end loop;
-                
-                -- -- Draw empty circles for positions with NO_BALL (optional visual aid)
-                -- if not ball_drawn and not path_found then
-                --     for i in 0 to MAX_PATH_LENGTH-1 loop
-                --         -- Stop if we encounter an invalid position
-                --         exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
-                        
-                --         color_int := color_to_int(board_array(i).ball.color);
-                        
-                --         -- Draw empty position outline for NO_BALL (just the outline)
-                --         if color_int = 7 then
-                --             -- Check if on the edge of where a ball would be
-                --             -- This is a simple approach - render a thin circle outline
-                --                 screen_x := board_to_screen_x(board_array(i).x);
-                --                 screen_y := board_to_screen_y(board_array(i).y);
-                                
-                --                 dist_sq := square(x_pos - screen_x) + square(y_pos - screen_y);
-                --                 inner_radius_sq := square(BALL_RADIUS - 2);
-                --                 outer_radius_sq := square(BALL_RADIUS);
-                                
-                --                 if dist_sq >= inner_radius_sq and dist_sq <= outer_radius_sq then
-                --                     v_color_out := COLOR_LIGHT_GRAY;
-                --                     exit;
-                --                 end if;
-                --         end if;
-                --     end loop;
-                -- end if;
-                
+                        -- Render
+                        if ball_data(0) = '1' and color_int /= 7 then -- ball_data(0) is the valid bit
+                            dx := x_pos - screen_x;
+                            dy := y_pos - screen_y;
+                            
+                            if abs_int(dx) = BALL_RADIUS and abs_int(dy) = BALL_RADIUS then
+                                dist_sq := dx*dx + dy*dy;
+                                if dist_sq = (BALL_RADIUS * BALL_RADIUS) then
+                                    v_color_out := int_to_color(color_int);
+                                    exit;
+                                end if;
+                            end if;
+                        end if;
+                    end loop;
+                end if;
+
                 -- Draw the cannon at the bottom center
                 temp_color := render_cannon(x_pos, y_pos, degree);
                 if temp_color /= COLOR_BLACK then
@@ -289,64 +419,64 @@ begin
             when WIN =>
                 v_color_out := "000000000010";  -- Very dark blue
 
-                -- -- Gradient background
-                -- if y_pos < 120 then
-                --     v_color_out := "111111110000";
-                -- elsif y_pos < 240 then
-                --     v_color_out := "101111100000";
-                -- elsif y_pos < 360 then
-                --     v_color_out := "011011110000";
-                -- else
-                --     v_color_out := "000011110000";
-                -- end if;
+                -- Gradient background
+                if y_pos < 120 then
+                    v_color_out := "111111110000";
+                elsif y_pos < 240 then
+                    v_color_out := "101111100000";
+                elsif y_pos < 360 then
+                    v_color_out := "011011110000";
+                else
+                    v_color_out := "000011110000";
+                end if;
                 
-                -- -- Confetti
-                -- if ((x_pos mod 50) < 5 and (y_pos mod 60) < 5) then
-                --     v_color_out := COLOR_MAGENTA;
-                -- elsif ((x_pos mod 70) < 5 and (y_pos mod 45) < 5) then
-                --     v_color_out := COLOR_CYAN;
-                -- elsif ((x_pos mod 90) < 5 and (y_pos mod 55) < 5) then
-                --     v_color_out := COLOR_PINK;
-                -- end if;
+                -- Confetti
+                if ((x_pos mod 50) < 5 and (y_pos mod 60) < 5) then
+                    v_color_out := COLOR_MAGENTA;
+                elsif ((x_pos mod 70) < 5 and (y_pos mod 45) < 5) then
+                    v_color_out := COLOR_CYAN;
+                elsif ((x_pos mod 90) < 5 and (y_pos mod 55) < 5) then
+                    v_color_out := COLOR_PINK;
+                end if;
                 
-                -- -- Main box
-                -- if (x_pos >= 60 and x_pos < 580) and (y_pos >= 120 and y_pos < 320) then
-                --     if (x_pos < 65 or x_pos >= 575) or (y_pos < 125 or y_pos >= 315) then
-                --         v_color_out := COLOR_GOLD;
-                --     else
-                --         v_color_out := COLOR_WHITE;
-                --     end if;
-                -- end if;
+                -- Main box
+                if (x_pos >= 60 and x_pos < 580) and (y_pos >= 120 and y_pos < 320) then
+                    if (x_pos < 65 or x_pos >= 575) or (y_pos < 125 or y_pos >= 315) then
+                        v_color_out := COLOR_GOLD;
+                    else
+                        v_color_out := COLOR_WHITE;
+                    end if;
+                end if;
                 
-                -- temp_color := render_win_text(x_pos, y_pos);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_win_text(x_pos, y_pos);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
-                -- temp_color := render_trophy(x_pos, y_pos, 300, 260);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_trophy(x_pos, y_pos, 300, 260);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
-                -- temp_color := render_star(x_pos, y_pos, 100, 180, 12);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_star(x_pos, y_pos, 100, 180, 12);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
-                -- temp_color := render_star(x_pos, y_pos, 520, 180, 12);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_star(x_pos, y_pos, 520, 180, 12);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
-                -- temp_color := render_star(x_pos, y_pos, 80, 280, 10);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_star(x_pos, y_pos, 80, 280, 10);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
-                -- temp_color := render_star(x_pos, y_pos, 540, 280, 10);
-                -- if temp_color /= COLOR_BLACK then
-                --     v_color_out := temp_color;
-                -- end if;
+                temp_color := render_star(x_pos, y_pos, 540, 280, 10);
+                if temp_color /= COLOR_BLACK then
+                    v_color_out := temp_color;
+                end if;
                 
             when LOSE =>
                 v_color_out := "000000000010";  -- Very dark blue
@@ -389,7 +519,7 @@ begin
         end case;
         
         color_out <= v_color_out;
-   
+    
     end process;
 
 end architecture;

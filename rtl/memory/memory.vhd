@@ -25,6 +25,7 @@ end memory;
 architecture rtl of memory is
     type mem_t is array (2**AddrWidth - 1 downto 0) of std_logic_vector(DataWidth - 1 downto 0);
     signal mem : mem_t;
+    signal ram_conflict : std_logic;
      
 begin
     process(clk)
@@ -39,4 +40,7 @@ begin
             end if;                
         end if;
     end process;
+    
+    ram_conflict <= '1' when (WrEn = '1' and RdEn = '1') else '0';
+
 end architecture rtl;

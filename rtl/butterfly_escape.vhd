@@ -233,18 +233,18 @@ begin
     ------------------------------------------------------------------
     -- Seven segment display driver
     ------------------------------------------------------------------
-    -- u_seven_seg: entity work.seven_seg_driver
-    --     port map (
-    --         game_state  => game_state_sig,
-    --         score       => score_sig,
-    --         time_passed => game_time_sig,
-    --         HEX5        => HEX5,
-    --         HEX4        => HEX4,
-    --         HEX3        => HEX3,
-    --         HEX2        => HEX2,
-    --         HEX1        => HEX1,
-    --         HEX0        => HEX0
-    --     );
+    u_seven_seg: entity work.seven_seg_driver
+        port map (
+            game_state  => game_state_sig,
+            score       => score_sig,
+            time_passed => game_time_sig,
+            HEX5        => HEX5,
+            HEX4        => HEX4,
+            HEX3        => HEX3,
+            HEX2        => HEX2,
+            HEX1        => HEX1,
+            HEX0        => HEX0
+        );
 
     ------------------------------------------------------------------
     -- Push Button Controls
@@ -280,36 +280,36 @@ begin
     ------------------------------------------------------------------
     -- Memory
     ------------------------------------------------------------------
-    -- u_ram: entity work.memory
-    --     generic map (
-    --         AddrWidth =>  5,
-    --         DataWidth => 32
-    --     )
-    --     port map (
-    --         clk        => CLOCK_50,
-    --         WrEN       => ram_we,
-    --         RdEN       => ram_re,
-    --         read_addr  => ram_raddr,
-    --         write_addr => ram_waddr,
-    --         dataout    => ram_rdata,
-    --         datain     => ram_wdata
+    u_ram: entity work.memory
+        generic map (
+            AddrWidth =>  5,
+            DataWidth => 32
+        )
+        port map (
+            clk        => CLOCK_50,
+            WrEN       => ram_we,
+            RdEN       => ram_re,
+            read_addr  => ram_raddr,
+            write_addr => ram_waddr,
+            dataout    => ram_rdata,
+            datain     => ram_wdata
 
-    --     );
+        );
         
-    -- ------------------------------------------------------------------
-    -- -- Board to Ram
-    -- ------------------------------------------------------------------
-    -- u_board_to_ram: entity work.board_to_ram
-    -- port map (
-    --     clk         => CLOCK_50,
-    --     reset_n     => RESET_N,
-    --     board_array => shifted_board_array,
-    --     write_board => write_board, 
-    --     ram_we      => ram_we,
-    --     ram_addr    => ram_waddr,
-    --     ram_wdata   => ram_wdata,
-    --     write_done  => write_done
-    -- );
+    ------------------------------------------------------------------
+    -- Board to Ram
+    ------------------------------------------------------------------
+    u_board_to_ram: entity work.board_to_ram
+    port map (
+        clk         => CLOCK_50,
+        reset_n     => RESET_N,
+        board_array => shifted_board_array,
+        write_board => write_board, 
+        ram_we      => ram_we,
+        ram_addr    => ram_waddr,
+        ram_wdata   => ram_wdata,
+        write_done  => write_done
+    );
 
     ------------------------------------------------------------------
     -- VGA Controller
@@ -342,7 +342,12 @@ begin
             scanline_x     => scanline_x,
             scanline_y     => scanline_y,
             color_out      => vga_color_in,
-            board_changed  => write_board
+            board_changed  => write_board,
+            ram_read_data  => ram_rdata,
+            ram_read_en    => ram_re,
+            ram_read_addr  => ram_raddr,
+            ram_is_ready   => write_done
+            
         );
 
 end architecture;

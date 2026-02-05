@@ -102,7 +102,7 @@ package graphics_pkg is
     function board_to_screen_y(board_y: integer) return integer;
     
     -- Board rendering functions
-    function get_ball_color(color_type: integer) return std_logic_vector;
+    function int_to_color(color_type: integer) return std_logic_vector;
     function render_ball(x, y, screen_x, screen_y, color_type: integer) return std_logic_vector;
     function is_on_path_line(x, y, x1, y1, x2, y2: integer) return boolean;
     
@@ -188,7 +188,7 @@ package body graphics_pkg is
     
     -- Map color_type to actual color
     -- 0=RED, 1=BLUE, 2=GREEN, 3=YELLOW, 4=PURPLE, 5=SPECIAL_1, 6=SPECIAL_2, 7=NO_BALL
-    function get_ball_color(color_type: integer) return std_logic_vector is
+    function int_to_color(color_type: integer) return std_logic_vector is
     begin
         case color_type is
             when 0 => return COLOR_RED;
@@ -207,7 +207,7 @@ package body graphics_pkg is
     function render_ball(x, y, screen_x, screen_y, color_type: integer) return std_logic_vector is
     begin        
         if is_in_circle(x, y, screen_x, screen_y, BALL_RADIUS) then
-            return get_ball_color(color_type);
+            return int_to_color(color_type);
         else
             return COLOR_BLACK;
         end if;

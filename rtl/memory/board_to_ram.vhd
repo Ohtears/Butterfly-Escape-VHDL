@@ -64,7 +64,7 @@ begin
 
     process(clk, reset_n)
         variable screen_x : integer range 0 to 1023;
-        variable screen_y : integer range 0 to 511;
+        variable screen_y : integer range 0 to 1023;
         variable color_bits : std_logic_vector(2 downto 0);
         variable is_valid : std_logic;
     begin
@@ -106,14 +106,14 @@ begin
                     
                     -- Pack into RAM format:
                     -- [31:22] = screen_x (10 bits)
-                    -- [21:13] = screen_y (9 bits)
-                    -- [12:10] = color (3 bits)
-                    -- [9:1]   = unused
+                    -- [21:12] = screen_y (10 bits)
+                    -- [11:9] = color (3 bits)
+                    -- [8:1]   = unused
                     -- [0]     = valid (1 bit)
                     ram_wdata <= std_logic_vector(to_unsigned(screen_x, 10)) &
-                                 std_logic_vector(to_unsigned(screen_y, 9)) &
+                                 std_logic_vector(to_unsigned(screen_y, 10)) &
                                  color_bits &
-                                 "000000000" &
+                                 "00000000" &
                                  is_valid;
                     
                     ram_addr <= std_logic_vector(write_idx);
