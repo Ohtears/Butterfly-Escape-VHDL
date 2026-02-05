@@ -1,10 +1,10 @@
 library ieee;
 
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
 use work.game_types_pkg.all;
-use work.board_pkg.all;
 use work.graphics_pkg.all;
+use ieee.numeric_std.all;
+use work.board_pkg.all;
 
 -- This module converts board_array to RAM format and writes to RAM
 
@@ -34,23 +34,6 @@ architecture rtl of board_to_ram is
     signal next_state : state_t;
     
     signal write_idx : unsigned(4 downto 0);
-
-    -- Helper function to convert board coordinates to screen coordinates
-    function board_to_screen_x_calc(board_x: integer) return integer is
-    begin
-        -- CELL_WIDTH = 80 = 64 + 16
-        -- Avoid division: board_x * 80 = board_x * 64 + board_x * 16
-        --                              = (board_x << 6) + (board_x << 4)
-        return BOARD_ORIGIN_X + (board_x * 64 + board_x * 16) + 40;
-    end function;
-    
-    function board_to_screen_y_calc(board_y: integer) return integer is
-    begin
-        -- CELL_HEIGHT = 76 = 64 + 8 + 4
-        -- board_y * 76 = board_y * 64 + board_y * 8 + board_y * 4
-        --              = (board_y << 6) + (board_y << 3) + (board_y << 2)
-        return BOARD_ORIGIN_Y + (board_y * 64 + board_y * 8 + board_y * 4) + 38;
-    end function;
     
     
 begin
@@ -106,8 +89,8 @@ begin
                 when WRITE_BALL =>
 
                     -- Get current ball data
-                    if board_array(to_integer(write_idx)).x = -1 or 
-                       board_array(to_integer(write_idx)).y = -1 then
+                    if board_array(to_integer(write_idx)).x = PATH_INVALID or 
+                       board_array(to_integer(write_idx)).y = PATH_INVALID then
                         -- Invalid position, mark as invalid in RAM
                         is_valid := '0';
                         screen_x := 0;
@@ -116,8 +99,8 @@ begin
                     else
                         -- Valid position, convert to screen coordinates
                         is_valid := '1';
-                        screen_x := board_to_screen_x_calc(board_array(to_integer(write_idx)).x);
-                        screen_y := board_to_screen_y_calc(board_array(to_integer(write_idx)).y);
+                        screen_x := SCREEN_X_ROM(board_array(to_integer(write_idx)).x,  board_array(to_integer(write_idx)).y);
+                        screen_y := SCREEN_Y_ROM(board_array(to_integer(write_idx)).x,  board_array(to_integer(write_idx)).y);
                         color_bits := color_to_bits(board_array(to_integer(write_idx)).ball.color);
                     end if;
                     

@@ -68,13 +68,13 @@ compile: init $(SIM_DIR)
 				to_compile="$$to_compile $$full_path"; \
 			fi; \
 		done; \
-		# Compile packages first \
-		if [ -n "$(PACKAGES)" ]; then \
-			printf "Compiling packages first: $(PACKAGES)\n"; \
-			if ! $(GHDL) -a $(GHDL_FLAGS) $(PACKAGES); then \
-				printf "$(RED)✗ Package compilation failed!$(NC)\n"; exit 1; \
-			fi; \
-		fi; \
+# 		# Compile packages first \
+# 		if [ -n "$(PACKAGES)" ]; then \
+# 			printf "Compiling packages first: $(PACKAGES)\n"; \
+# 			if ! $(GHDL) -a $(GHDL_FLAGS) $(PACKAGES); then \
+# 				printf "$(RED)✗ Package compilation failed!$(NC)\n"; exit 1; \
+# 			fi; \
+# 		fi; \
 		# Compile the user-specified files in order \
 		printf "Compiling user-specified files in order: $$to_compile\n"; \
 		if ! $(GHDL) -a $(GHDL_FLAGS) $$to_compile; then \

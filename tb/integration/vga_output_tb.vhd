@@ -103,6 +103,9 @@ begin
     -- Stimulus process
     stim_process: process
     begin
+
+        random_board_gen <= '1';
+
         -- Reset
         reset_n <= '1';
         wait for CLK_PERIOD * 1;

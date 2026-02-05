@@ -99,7 +99,7 @@ architecture rtl of butterfly_escape is
     -- timer signals
     signal timer_500ms : std_logic;
     signal timer_1sec : std_logic;
-    signal timer_2sec : std_logic;
+    signal timer_2sec : std_logic; -- TODO 
 
     -- push button signals
     signal start_game : std_logic;
@@ -109,92 +109,6 @@ architecture rtl of butterfly_escape is
 
 
 begin
-
-    ------------------------------------------------------------------
-    -- Timer
-    ------------------------------------------------------------------
-    u_timer: entity work.global_timer
-        generic map (
-            CLK_FREQ_HZ => CLOCK_FREQUENCY
-        )
-        port map (
-            clk          => CLOCK_50,
-            reset_n      => RESET_N,
-            enable       => '1',
-            tick_500ms   => timer_500ms,
-            tick_1s      => timer_1sec,
-            tick_2s      => timer_2sec
-        );
-
-    ------------------------------------------------------------------
-    -- Memory
-    ------------------------------------------------------------------
-    u_ram: entity work.memory
-        generic map (
-            AddrWidth =>  5,
-            DataWidth => 32
-        )
-        port map (
-            clk        => CLOCK_50,
-            WrEN       => ram_we,
-            RdEN       => ram_re,
-            read_addr  => ram_raddr,
-            write_addr => ram_waddr,
-            dataout    => ram_rdata,
-            datain     => ram_wdata
-
-        );
-        
-    ------------------------------------------------------------------
-    -- Board to Ram
-    ------------------------------------------------------------------
-    u_board_to_ram: entity work.board_to_ram
-    port map (
-        clk         => CLOCK_50,
-        reset_n     => RESET_N,
-        board_array => shifted_board_array,
-        write_board => write_board, 
-        ram_we      => ram_we,
-        ram_addr    => ram_waddr,
-        ram_wdata   => ram_wdata,
-        write_done  => write_done
-    );
-
-    ------------------------------------------------------------------
-    -- VGA Controller
-    ------------------------------------------------------------------
-    u_vga_controller: entity work.VGA_controller
-        port map (
-            CLK_50MHz => CLOCK_50,
-            VS        => VGA_VS,
-            HS        => VGA_HS,
-            RED       => VGA_R,
-            GREEN     => VGA_G,
-            BLUE      => VGA_B,
-            RESET     => not RESET_N,
-            ColorIN   => vga_color_in,
-            ScanlineX => scanline_x,
-            ScanlineY => scanline_y
-        );
-
-    ------------------------------------------------------------------
-    -- VGA Display Manager
-    ------------------------------------------------------------------
-    u_vga_display: entity work.vga_display
-        port map (
-            clk         => CLOCK_50,
-            reset_n     => RESET_N,
-            game_state  => game_state_sig,
-            degree      => degree_sig,
-            board_array => shifted_board_array,
-            score       => score_sig,
-            scanline_x  => scanline_x,
-            scanline_y  => scanline_y,
-            ram_addr    => ram_raddr,
-            ram_rdata   => ram_rdata,
-            ram_re      => ram_re,
-            color_out   => vga_color_in
-        );
 
     ------------------------------------------------------------------
     -- Game FSM
@@ -319,18 +233,18 @@ begin
     ------------------------------------------------------------------
     -- Seven segment display driver
     ------------------------------------------------------------------
-    u_seven_seg: entity work.seven_seg_driver
-        port map (
-            game_state  => game_state_sig,
-            score       => score_sig,
-            time_passed => game_time_sig,
-            HEX5        => HEX5,
-            HEX4        => HEX4,
-            HEX3        => HEX3,
-            HEX2        => HEX2,
-            HEX1        => HEX1,
-            HEX0        => HEX0
-        );
+    -- u_seven_seg: entity work.seven_seg_driver
+    --     port map (
+    --         game_state  => game_state_sig,
+    --         score       => score_sig,
+    --         time_passed => game_time_sig,
+    --         HEX5        => HEX5,
+    --         HEX4        => HEX4,
+    --         HEX3        => HEX3,
+    --         HEX2        => HEX2,
+    --         HEX1        => HEX1,
+    --         HEX0        => HEX0
+    --     );
 
     ------------------------------------------------------------------
     -- Push Button Controls
@@ -345,5 +259,90 @@ begin
             turn_left   => turn_left,
             turn_right  => turn_right
     );
+
+    
+    ------------------------------------------------------------------
+    -- Timer
+    ------------------------------------------------------------------
+    u_timer: entity work.global_timer
+        generic map (
+            CLK_FREQ_HZ => CLOCK_FREQUENCY
+        )
+        port map (
+            clk          => CLOCK_50,
+            reset_n      => RESET_N,
+            enable       => '1',
+            tick_500ms   => timer_500ms,
+            tick_1s      => timer_1sec,
+            tick_2s      => timer_2sec
+        );
+
+    ------------------------------------------------------------------
+    -- Memory
+    ------------------------------------------------------------------
+    -- u_ram: entity work.memory
+    --     generic map (
+    --         AddrWidth =>  5,
+    --         DataWidth => 32
+    --     )
+    --     port map (
+    --         clk        => CLOCK_50,
+    --         WrEN       => ram_we,
+    --         RdEN       => ram_re,
+    --         read_addr  => ram_raddr,
+    --         write_addr => ram_waddr,
+    --         dataout    => ram_rdata,
+    --         datain     => ram_wdata
+
+    --     );
+        
+    -- ------------------------------------------------------------------
+    -- -- Board to Ram
+    -- ------------------------------------------------------------------
+    -- u_board_to_ram: entity work.board_to_ram
+    -- port map (
+    --     clk         => CLOCK_50,
+    --     reset_n     => RESET_N,
+    --     board_array => shifted_board_array,
+    --     write_board => write_board, 
+    --     ram_we      => ram_we,
+    --     ram_addr    => ram_waddr,
+    --     ram_wdata   => ram_wdata,
+    --     write_done  => write_done
+    -- );
+
+    ------------------------------------------------------------------
+    -- VGA Controller
+    ------------------------------------------------------------------
+    u_vga_controller: entity work.VGA_controller
+        port map (
+            CLK_50MHz => CLOCK_50,
+            VS        => VGA_VS,
+            HS        => VGA_HS,
+            RED       => VGA_R,
+            GREEN     => VGA_G,
+            BLUE      => VGA_B,
+            RESET     => not RESET_N,
+            ColorIN   => vga_color_in,
+            ScanlineX => scanline_x,
+            ScanlineY => scanline_y
+        );
+
+    ------------------------------------------------------------------
+    -- VGA Display Manager
+    ------------------------------------------------------------------
+    u_vga_display: entity work.vga_display
+        port map (
+            clk            => CLOCK_50,
+            reset_n        => RESET_N,
+            game_state     => game_state_sig,
+            degree         => degree_sig,
+            board_array    => shifted_board_array,
+            score          => score_sig,
+            scanline_x     => scanline_x,
+            scanline_y     => scanline_y,
+            color_out      => vga_color_in,
+            board_changed  => write_board
+        );
 
 end architecture;

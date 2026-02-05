@@ -2,6 +2,7 @@ library ieee;
 use ieee.std_logic_textio.all;
 use ieee.std_logic_1164.all;
 use work.game_types_pkg.all;
+use work.graphics_pkg.all;
 use ieee.numeric_std.all;
 use work.board_pkg.all;
 use work.lfsr_pkg.all;
@@ -40,6 +41,7 @@ architecture sim of board_gen_tb is
     signal degree              : integer range -90 to 90;
     signal score               : integer range 0 to 99;
     signal time_sec            : integer range 0 to 99;
+    signal timer_1sec : std_logic;
 
     signal balls_removed       : integer range 0 to 99;
 
@@ -108,6 +110,37 @@ architecture sim of board_gen_tb is
         writeline(output, l);
     end procedure;
 
+    procedure print_screen_coords is
+        variable l : line;
+    begin
+        write(l, string'("All Path Screen Coordinates"));
+        writeline(output, l);
+        write(l, string'("Index | (screenX, screenY)"));
+        writeline(output, l);
+        write(l, string'("------|-------"));
+        writeline(output, l);
+
+        for i in 0 to MAX_PATH_LENGTH-1 loop
+
+            write(l, i);
+            if i < 10 then
+                write(l, string'("     | ("));
+            elsif i < 100 then
+                write(l, string'("    | ("));
+            else
+                write(l, string'("   | ("));
+            end if;
+            write(l, board_to_screen_x(board_array(i).x));
+            write(l, string'(", "));
+            write(l, board_to_screen_y(board_array(i).y));
+            write(l, string'(")"));
+            writeline(output, l);
+        end loop;
+        writeline(output, l);
+
+    end procedure;
+
+
     -- Component declarations
     component lfsr_generator is
         generic (
@@ -148,7 +181,8 @@ architecture sim of board_gen_tb is
             time_sec         : out integer range 0 to 99;
             lose_condition   : in std_logic;
             board_is_valid   : in std_logic;
-            balls_removed    : in integer range 0 to 99
+            balls_removed    : in integer range 0 to 99;
+            timer_1sec       : in std_logic
 
         );
     
@@ -166,7 +200,8 @@ begin
         time_sec            => time_sec,
         lose_condition      => lose_condition,
         board_is_valid      => board_is_valid,
-        balls_removed       => balls_removed
+        balls_removed       => balls_removed,
+        timer_1sec          => timer_1sec
 
     );
 
@@ -250,6 +285,7 @@ begin
         -- Visual Representation
         print_visual_board;
         print_path_coords;
+        print_screen_coords;
        
         wait for CLK_PERIOD * 2;
 
@@ -285,6 +321,7 @@ begin
         -- Visual Representation
         print_visual_board;
         print_path_coords;       
+        print_screen_coords;
 
         -- Test 3: Generate random spiral
         report "========================================";
@@ -316,7 +353,8 @@ begin
                 
         -- Visual Representation
         print_visual_board;
-        print_path_coords;       
+        print_path_coords; 
+        print_screen_coords;      
 
         wait for CLK_PERIOD * 4;
         std.env.finish;
