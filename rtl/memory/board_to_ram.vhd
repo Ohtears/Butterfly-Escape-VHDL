@@ -33,7 +33,7 @@ architecture rtl of board_to_ram is
     signal state : state_t;
     signal next_state : state_t;
     
-    signal write_idx : unsigned(4 downto 0);
+    signal write_idx : unsigned(5 downto 0);
     
     
 begin
@@ -49,7 +49,7 @@ begin
                 end if;
                 
             when WRITE_BALL => 
-                if write_idx = 31 then
+                if write_idx = 32 then
                     next_state <= DONE;
                 end if;
                 
@@ -116,11 +116,13 @@ begin
                                  "00000000" &
                                  is_valid;
                     
-                    ram_addr <= std_logic_vector(write_idx);
+                    ram_addr <= std_logic_vector(write_idx(4 downto 0));
                     ram_we <= '1';
 
-                    write_idx <= write_idx + 1;
-
+                    if write_idx < 32 then
+                        write_idx <= write_idx + 1;
+                    end if;
+                    
                 when DONE =>
                     ram_we <= '0';
                     write_done <= '1';

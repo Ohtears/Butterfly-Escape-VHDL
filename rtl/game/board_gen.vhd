@@ -76,7 +76,7 @@ begin
         variable write_pointer     : integer range 0 to 33;
     begin
         RND_SPIRAL_PATH     := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL))); 
-        SPIRAL_PATH := generate_spiral_path;
+        SPIRAL_PATH := generate_spiral_path; -- TODO: probably should make this invalid and call the funciton inside the fsm
         write_pointer := 0;
 
         if reset_n = '0'then

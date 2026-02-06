@@ -316,7 +316,7 @@ begin
     ------------------------------------------------------------------
     u_vga_controller: entity work.VGA_controller
         port map (
-            CLK_50MHz => CLOCK_50,
+            CLK_50MHz => CLOCK2_50,
             VS        => VGA_VS,
             HS        => VGA_HS,
             RED       => VGA_R,

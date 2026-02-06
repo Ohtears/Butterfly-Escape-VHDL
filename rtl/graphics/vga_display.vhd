@@ -43,7 +43,7 @@ architecture rtl of vga_display is
     signal ram_state      : ram_read_state_t;
     signal next_ram_state : ram_read_state_t;
     
-    signal ram_read_idx : unsigned(4 downto 0);
+    signal ram_read_idx : unsigned(5 downto 0);
 
     type board_cache_t is array (0 to 31) of std_logic_vector(31 downto 0);
     signal cache_valid : std_logic;
@@ -92,7 +92,7 @@ begin
                 end if;
                 
             when READING =>                 
-                if ram_read_idx = 31 then
+                if ram_read_idx = 32 then
                     next_ram_state <= READY_TO_SWAP;
                 end if;
 
@@ -161,7 +161,7 @@ begin
 
                 when READING =>
                     ram_read_en <= '1';
-                    ram_read_addr <= std_logic_vector(ram_read_idx);
+                    ram_read_addr <= std_logic_vector(ram_read_idx(4 downto 0));
                     
                     if update_buffer = '0' then
                         ball_cache_A(to_integer(ram_read_idx)) <= ram_read_data;
@@ -169,8 +169,10 @@ begin
                         ball_cache_B(to_integer(ram_read_idx)) <= ram_read_data;
                     end if;
                     
-                    ram_read_idx <= ram_read_idx + 1;
-
+                    if ram_read_idx < 32 then
+                        ram_read_idx <= ram_read_idx + 1;
+                    end if;
+                    
                 when READY_TO_SWAP =>
                     ram_read_en <= '0';
                     ram_read_addr <= (others => '0');
@@ -208,13 +210,11 @@ begin
         end if;
     end process;
     
-    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer)
+    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer, board_array, ball_cache_A, ball_cache_B)
     variable temp_color : std_logic_vector(11 downto 0);
     variable v_color_out : std_logic_vector(11 downto 0);
-    variable ball_color : std_logic_vector(11 downto 0);
     variable ball_data : std_logic_vector(31 downto 0);
     variable color_int : integer;
-    variable path_found : boolean;
     variable screen_x, screen_y: integer;
     variable screen_x1, screen_y1, screen_x2, screen_y2 : integer;
     variable active_cache : board_cache_t;
@@ -223,9 +223,7 @@ begin
     begin
         v_color_out := COLOR_BLACK;
         temp_color := COLOR_BLACK;
-        ball_color := (others => '0');
         color_int := 0;
-        path_found := false;
         screen_x := 0;
         screen_y := 0;
         screen_x1 := 0;
@@ -348,7 +346,6 @@ begin
                 
                 -- Draw the spiral path lines connecting the balls
                 -- Path lines should be drawn FIRST, so balls appear on top
-                path_found := false;
                 for i in 0 to MAX_PATH_LENGTH-2 loop
                     exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
                     exit when board_array(i+1).x = PATH_INVALID or board_array(i+1).y = PATH_INVALID;
@@ -361,7 +358,6 @@ begin
                     
                     if is_on_path_line(x_pos, y_pos, screen_x1, screen_y1, screen_x2, screen_y2) then
                         v_color_out := COLOR_PATH_LINE;
-                        path_found := true;
                         exit;
                     end if;
                 end loop;
@@ -387,9 +383,9 @@ begin
                             dx := x_pos - screen_x;
                             dy := y_pos - screen_y;
                             
-                            if abs_int(dx) = BALL_RADIUS and abs_int(dy) = BALL_RADIUS then
+                            if abs_int(dx) <= BALL_RADIUS and abs_int(dy) <= BALL_RADIUS then
                                 dist_sq := dx*dx + dy*dy;
-                                if dist_sq = (BALL_RADIUS * BALL_RADIUS) then
+                                if dist_sq <= (BALL_RADIUS * BALL_RADIUS) then
                                     v_color_out := int_to_color(color_int);
                                     exit;
                                 end if;

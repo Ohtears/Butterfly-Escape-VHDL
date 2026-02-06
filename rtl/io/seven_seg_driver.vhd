@@ -20,89 +20,69 @@ entity seven_seg_driver is
 end seven_seg_driver;
 
 architecture rtl of seven_seg_driver is
-    function to_7seg_char(c : character) return std_logic_vector is
-        variable seg : std_logic_vector(6 downto 0);
+    -- Only define the characters we actually use
+    function char_to_7seg(c : character) return std_logic_vector is
     begin
         case c is
-            when '0' => seg := "1000000";
-            when '1' => seg := "1111001";
-            when '2' => seg := "0100100";
-            when '3' => seg := "0110000";
-            when '4' => seg := "0011001";
-            when '5' => seg := "0010010";
-            when '6' => seg := "0000010";
-            when '7' => seg := "1111000";
-            when '8' => seg := "0000000";
-            when '9' => seg := "0010000";
-            when 'A' => seg := "0001000";
-            when 'B' => seg := "0000011";
-            when 'C' => seg := "1000110";
-            when 'D' => seg := "0100001";
-            when 'E' => seg := "0000110";
-            when 'F' => seg := "0001110";
-            when 'L' => seg := "1000111";
-            when 'O' => seg := "1000000";
-            when 'S' => seg := "0010010";
-            when 'r' => seg := "0101111";
-            when 'd' => seg := "0100001";
-            when ' ' => seg := "1111111"; -- All OFF
-            when others => seg := "1111111"; -- Default OFF
+            when '0'    => return "1000000";
+            when '1'    => return "1111001";
+            when '2'    => return "0100100";
+            when '3'    => return "0110000";
+            when '4'    => return "0011001";
+            when '5'    => return "0010010";
+            when '6'    => return "0000010";
+            when '7'    => return "1111000";
+            when '8'    => return "0000000";
+            when '9'    => return "0010000";
+            when 'A'    => return "0001000";
+            when 'B'    => return "0000011";
+            when 'C'    => return "1000110";
+            when 'E'    => return "0000110";
+            when 'L'    => return "1000111";
+            when 'O'    => return "1000000";
+            when 'S'    => return "0010010";
+            when 'd'    => return "0100001";
+            when 'r'    => return "0101111";
+            when ' '    => return "1111111";
+            when others => return "1111111";
         end case;
-        return seg;
     end function;
 
 begin
-    --------------------------------------------------------------
-    -- Seven segment display logic
-    --------------------------------------------------------------
     process(game_state, score, time_passed)
-        variable deg_abs : integer;
     begin
         case game_state is
-
-            --------------------------------------------------
             when Init =>
-                HEX5 <= to_7seg_char('A');
-                HEX4 <= to_7seg_char('6');
-                HEX3 <= to_7seg_char('3');
-                HEX2 <= to_7seg_char('S');
-                HEX1 <= to_7seg_char('1');
-                HEX0 <= to_7seg_char('2');
-
-            --------------------------------------------------
+                HEX5 <= char_to_7seg('A');
+                HEX4 <= char_to_7seg('6');
+                HEX3 <= char_to_7seg('3');
+                HEX2 <= char_to_7seg('S');
+                HEX1 <= char_to_7seg('1');
+                HEX0 <= char_to_7seg('2');
+                
             when Game =>
-                -- Score 
-                HEX5 <= to_7seg_char(character'val(score / 10 + character'pos('0')));
-                HEX4 <= to_7seg_char(character'val(score mod 10 + character'pos('0')));
-            
-                -- ? Left empty so it would be easy to distinguish the score from the time.
-                HEX3 <= to_7seg_char(' ');
-            
-                -- Time 
-                HEX2 <= to_7seg_char(character'val(time_passed / 100 + character'pos('0')));
-                HEX1 <= to_7seg_char(character'val((time_passed / 10) mod 10 + character'pos('0')));
-                HEX0 <= to_7seg_char(character'val(time_passed mod 10 + character'pos('0')));
-
-            --------------------------------------------------
+                HEX5 <= char_to_7seg(character'val(score / 10 + 48));
+                HEX4 <= char_to_7seg(character'val(score mod 10 + 48));
+                HEX3 <= char_to_7seg(' ');
+                HEX2 <= char_to_7seg(character'val((time_passed / 100) + 48));
+                HEX1 <= char_to_7seg(character'val(((time_passed / 10) mod 10) + 48));
+                HEX0 <= char_to_7seg(character'val((time_passed mod 10) + 48));
+                
             when Win =>
-                -- ? Bord means Win in Persian
-                HEX5 <= to_7seg_char('B');
-                HEX4 <= to_7seg_char('O');
-                HEX3 <= to_7seg_char('r');
-                HEX2 <= to_7seg_char('d');
-                HEX1 <= to_7seg_char(' ');
-                HEX0 <= to_7seg_char(' ');
-
-            --------------------------------------------------
+                HEX5 <= char_to_7seg('B');
+                HEX4 <= char_to_7seg('O');
+                HEX3 <= char_to_7seg('r');
+                HEX2 <= char_to_7seg('d');
+                HEX1 <= char_to_7seg(' ');
+                HEX0 <= char_to_7seg(' ');
+                
             when Lose =>
-                HEX5 <= to_7seg_char('L');
-                HEX4 <= to_7seg_char('O');
-                HEX3 <= to_7seg_char('S');
-                HEX2 <= to_7seg_char('E');
-                HEX1 <= to_7seg_char(' ');
-                HEX0 <= to_7seg_char(' ');
-
+                HEX5 <= char_to_7seg('L');
+                HEX4 <= char_to_7seg('O');
+                HEX3 <= char_to_7seg('S');
+                HEX2 <= char_to_7seg('E');
+                HEX1 <= char_to_7seg(' ');
+                HEX0 <= char_to_7seg(' ');
         end case;
     end process;
-
 end rtl;
