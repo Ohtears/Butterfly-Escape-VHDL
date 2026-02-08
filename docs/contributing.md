@@ -5,7 +5,7 @@
 - ✅ **File:** `ball_physics_tb.vhd` → **Entity:** `ball_physics_tb`
 
 ## Package Files
-- ✅ End with `_pkg.vhd` → compiled first automatically
+- ✅ End with `_pkg.vhd`
 
 ## Testbench Files
 - ✅ End with `_tb.vhd` → automatically discovered for testing

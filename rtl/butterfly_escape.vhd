@@ -56,8 +56,8 @@ end entity;
 architecture rtl of butterfly_escape is
 
     -- Constants
-    constant CLOCK_FREQUENCY   : integer := 50_000_000;
-    constant TRAJECTORY_CYCLES : integer := 100_000;
+    constant CLOCK_FREQUENCY   : integer := 50_000_000; -- nano seconds 50MHz
+    constant BALL_SPEED        : integer := 20;         -- 20 pixels per second
     
     -- Signals to connect submodules
 
@@ -107,6 +107,16 @@ architecture rtl of butterfly_escape is
     signal turn_left  : std_logic;
     signal turn_right : std_logic;
 
+    -- Trajectory signals
+    signal traj_next_x : integer;
+    signal traj_next_y : integer;
+    signal proj_x_sig : integer range 0 to 639;
+    signal proj_y_sig : integer range 0 to 479;
+    signal proj_is_air_borne : std_logic;
+    signal proj_pixel_color : std_logic_vector(11 downto 0);
+    signal proj_pixel_valid : std_logic;
+    signal player_has_shot : std_logic;
+    signal projectile_color : color_t;
 
 begin
 
@@ -180,25 +190,10 @@ begin
             game_state          => game_state_sig,
             spawn_color         => player_ball_color,
             degree_out          => degree_sig,
-            timer_1sec          => timer_1sec
+            timer_1sec          => timer_1sec,
+            player_shot         => player_has_shot
 
         );
-    ------------------------------------------------------------------
-    -- Trajectory Calculator
-    ------------------------------------------------------------------
-    -- u_trajectory: entity work.trajectory_calc
-    --     generic map (
-    --         Wait_Cycles => TRAJECTORY_CYCLES
-    --     )
-    --     port map (
-    --         clk     => CLOCK_50,
-    --         reset_n => reset_n,
-    --         degree  => degree_sig,             
-    --         curr_x  => traj_curr_x,        
-    --         curr_y  => traj_curr_y,          
-    --         next_x  => traj_next_x,          
-    --         next_y  => traj_next_y           
-    --     );
 
     ------------------------------------------------------------------
     -- Linear Feedback Shift Register Generator
@@ -259,7 +254,6 @@ begin
             turn_left   => turn_left,
             turn_right  => turn_right
     );
-
     
     ------------------------------------------------------------------
     -- Timer
@@ -333,21 +327,75 @@ begin
     ------------------------------------------------------------------
     u_vga_display: entity work.vga_display
         port map (
-            clk            => CLOCK_50,
-            reset_n        => RESET_N,
-            game_state     => game_state_sig,
-            degree         => degree_sig,
-            board_array    => shifted_board_array,
-            score          => score_sig,
-            scanline_x     => scanline_x,
-            scanline_y     => scanline_y,
-            color_out      => vga_color_in,
-            board_changed  => write_board,
-            ram_read_data  => ram_rdata,
-            ram_read_en    => ram_re,
-            ram_read_addr  => ram_raddr,
-            ram_is_ready   => write_done
-            
+            clk              => CLOCK_50,
+            reset_n          => RESET_N,
+            game_state       => game_state_sig,
+            degree           => degree_sig,
+            board_array      => shifted_board_array,
+            score            => score_sig,
+            scanline_x       => scanline_x,
+            scanline_y       => scanline_y,
+            color_out        => vga_color_in,
+            board_changed    => write_board,
+            ram_read_data    => ram_rdata,
+            ram_read_en      => ram_re,
+            ram_read_addr    => ram_raddr,
+            ram_is_ready     => write_done,
+            proj_pixel_rgb   => proj_pixel_color,
+            proj_pixel_valid => proj_pixel_valid
+        );
+
+    ------------------------------------------------------------------
+    -- Projectile Finite State Machine
+    ------------------------------------------------------------------
+    u_projectile_fsm: entity work.projectile_fsm
+        generic map (
+            CANNON_X           => 320,
+            CANNON_Y           => 450,
+            SPEED_PX_PER_FRAME => 8
+        )
+        port map (
+            clk             => CLOCK_50,
+            reset_n         => RESET_N,
+            shoot           => player_has_shot,
+            degree          => degree_sig,
+            collision       => ball_impact,
+            proj_x          => proj_x_sig,
+            proj_y          => proj_y_sig,
+            proj_airborne   => proj_is_air_borne,
+            proj_color      => player_ball_color,
+            proj_color_out  => projectile_color
+        );
+
+    ------------------------------------------------------------------
+    -- Collision Detector
+    ------------------------------------------------------------------
+    u_collision_detector: entity work.collision_detector
+        port map (
+            clk             => CLOCK_50,
+            reset_n         => RESET_N,
+            proj_x          => proj_x_sig,
+            proj_y          => proj_y_sig,
+            proj_valid      => proj_is_air_borne,
+            proj_color      => projectile_color,
+            board_array     => shifted_board_array,
+            impact_occured  => ball_impact,
+            ball_impact_pos => ball_impact_position
+        );
+    
+    ------------------------------------------------------------------
+    -- Projectile Ball Renderer
+    ------------------------------------------------------------------
+    u_projectile_renderer: entity work.projectile_renderer
+        port map (
+            proj_x        => proj_x_sig,
+            proj_y        => proj_y_sig,
+            proj_valid    => proj_is_air_borne,
+            proj_color    => projectile_color,            
+            scanline_x    => scanline_x,
+            scanline_y    => scanline_y,
+            pixel_color   => proj_pixel_color,
+            pixel_valid   => proj_pixel_valid
         );
 
 end architecture;

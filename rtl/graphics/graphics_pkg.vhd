@@ -90,6 +90,19 @@ package graphics_pkg is
         ( 58, 134, 210, 286,   0)   -- x=6
     );
 
+    type specific_angles_t is (D0, D15, D30, D45, D60, D75, D90);
+    type sparse_lut_t is array (specific_angles_t) of integer;
+    
+    constant SIN_LUT : sparse_lut_t := (
+        D0  => 0,
+        D15 => 2,  -- approx sin(15) * 10
+        D30 => 5,  -- approx sin(30) * 10
+        D45 => 7,  -- approx sin(45) * 10 (0.707)
+        D60 => 9,  -- approx sin(60) * 10 (0.866)
+        D75 => 10, -- approx sin(75) * 10 (0.965)
+        D90 => 10
+    );
+
     -- Helper functions for distance calculation
     function abs_int(x: integer) return integer;
     function square(x: integer) return integer;

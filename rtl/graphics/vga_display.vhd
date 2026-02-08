@@ -8,27 +8,31 @@ use work.board_pkg.all;
 
 entity vga_display is 
     port (
-        clk           : in  std_logic;
-        reset_n       : in  std_logic;
+        clk              : in  std_logic;
+        reset_n          : in  std_logic;
+           
+        degree           : in  integer range -90 to 90;
+        score            : in  integer range 0 to 99;
+        game_state       : in  game_state_t;
         
-        degree        : in  integer range -90 to 90;
-        score         : in  integer range 0 to 99;
-        game_state    : in  game_state_t;
-        
-        board_array   : in  spiral_path_t;
-        board_changed : in  std_logic;
-        ram_is_ready  : in  std_logic; -- active high when ram has the latest valid board data
+        board_array      : in  spiral_path_t;
+        board_changed    : in  std_logic;
+        ram_is_ready     : in  std_logic; -- active high when ram has the latest valid board data
         
         -- RAM inputs/outputs
-        ram_read_data : in  std_logic_vector(31 downto 0);
-        ram_read_en   : out std_logic;
-        ram_read_addr : out std_logic_vector(4 downto 0);
+        ram_read_data    : in  std_logic_vector(31 downto 0);
+        ram_read_en      : out std_logic;
+        ram_read_addr    : out std_logic_vector(4 downto 0);
         
         -- VGA inputs/outputs
-        scanline_x    : in  std_logic_vector(10 downto 0);
-        scanline_y    : in  std_logic_vector(10 downto 0);
+        scanline_x       : in  std_logic_vector(10 downto 0);
+        scanline_y       : in  std_logic_vector(10 downto 0);
 
-        color_out     : out std_logic_vector(11 downto 0)
+        -- Cannon Inputs
+        proj_pixel_rgb   : in std_logic_vector(11 downto 0);
+        proj_pixel_valid : in std_logic; -- active high when player has shot
+
+        color_out        : out std_logic_vector(11 downto 0)
 
     );
 end entity;
@@ -50,13 +54,12 @@ architecture rtl of vga_display is
     signal ball_cache_A : board_cache_t;
     signal ball_cache_B : board_cache_t;
 
+    signal display_buffer : std_logic := '0';  -- 0 = Display A, 1 = Display B
+    signal update_buffer  : std_logic := '1';  -- Opposite of display_buffer
 
     signal in_vblank      : std_logic;
     signal raw_vblank : std_logic;
 
-    signal display_buffer : std_logic := '0';  -- 0 = Display A, 1 = Display B
-    signal update_buffer  : std_logic := '1';  -- Opposite of display_buffer
-    
 begin
 
     x_pos <= to_integer(unsigned(scanline_x));
@@ -187,8 +190,7 @@ begin
                     -- Atomic swap during vertical blanking
                     display_buffer <= update_buffer;
                     update_buffer <= display_buffer;
-                    cache_valid <= '1'; --! skeptical about this one
-
+                    cache_valid <= '1';
 
                 when CACHE_IS_VALID => 
                     ram_read_en <= '0';
@@ -209,15 +211,15 @@ begin
             end case;
         end if;
     end process;
-    
-    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer, board_array, ball_cache_A, ball_cache_B)
+
+    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer, ball_cache_A, ball_cache_B, board_array, proj_pixel_valid, proj_pixel_rgb)
     variable temp_color : std_logic_vector(11 downto 0);
     variable v_color_out : std_logic_vector(11 downto 0);
     variable ball_data : std_logic_vector(31 downto 0);
     variable color_int : integer;
     variable screen_x, screen_y: integer;
-    variable screen_x1, screen_y1, screen_x2, screen_y2 : integer;
     variable active_cache : board_cache_t;
+    variable screen_x1, screen_y1, screen_x2, screen_y2 : integer;
     variable dx, dy, dist_sq : integer;
 
     begin
@@ -230,6 +232,10 @@ begin
         screen_y1 := 0;
         screen_x2 := 0;
         screen_y2 := 0;
+        ball_data := (others => '0');
+        dx := 0;
+        dy := 0;
+        dist_sq := 0;
 
         if display_buffer = '0' then
             active_cache := ball_cache_A;
@@ -343,26 +349,26 @@ begin
                 if y_pos >= BOARD_AREA_HEIGHT + MARGIN_TOP then
                     v_color_out := "000001000000"; -- Darker green for cannon area
                 end if;
-                
-                -- Draw the spiral path lines connecting the balls
-                -- Path lines should be drawn FIRST, so balls appear on top
-                for i in 0 to MAX_PATH_LENGTH-2 loop
-                    exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
-                    exit when board_array(i+1).x = PATH_INVALID or board_array(i+1).y = PATH_INVALID;
+
+                -- -- Draw the spiral path lines connecting the balls
+                -- -- Path lines should be drawn FIRST, so balls appear on top
+                -- for i in 0 to MAX_PATH_LENGTH-2 loop
+                --     exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
+                --     exit when board_array(i+1).x = PATH_INVALID or board_array(i+1).y = PATH_INVALID;
                     
-                    -- Lookup screen coordinates
-                    screen_x1 := SCREEN_X_ROM(board_array(i).x, board_array(i).y);
-                    screen_y1 := SCREEN_Y_ROM(board_array(i).x, board_array(i).y);
-                    screen_x2 := SCREEN_X_ROM(board_array(i+1).x, board_array(i+1).y);
-                    screen_y2 := SCREEN_Y_ROM(board_array(i+1).x, board_array(i+1).y);
+                --     -- Lookup screen coordinates
+                --     screen_x1 := SCREEN_X_ROM(board_array(i).x, board_array(i).y);
+                --     screen_y1 := SCREEN_Y_ROM(board_array(i).x, board_array(i).y);
+                --     screen_x2 := SCREEN_X_ROM(board_array(i+1).x, board_array(i+1).y);
+                --     screen_y2 := SCREEN_Y_ROM(board_array(i+1).x, board_array(i+1).y);
                     
-                    if is_on_path_line(x_pos, y_pos, screen_x1, screen_y1, screen_x2, screen_y2) then
-                        v_color_out := COLOR_PATH_LINE;
-                        exit;
-                    end if;
-                end loop;
+                --     if is_on_path_line(x_pos, y_pos, screen_x1, screen_y1, screen_x2, screen_y2) then
+                --         v_color_out := COLOR_PATH_LINE;
+                --         exit;
+                --     end if;
+                -- end loop;
         
-                -- Ball rendering from DISPLAY BUFFER ONLY
+                -- Ball rendering from display buffer
                 if cache_valid = '1' then
                     for i in 0 to MAX_PATH_LENGTH - 1 loop
                         ball_data := active_cache(i);  -- Read from stable display buffer
@@ -410,6 +416,11 @@ begin
                 if (y_pos >= BOARD_ORIGIN_Y - 2 and y_pos < BOARD_ORIGIN_Y + 2) and
                    (x_pos >= BOARD_ORIGIN_X and x_pos < BOARD_ORIGIN_X + BOARD_RENDER_WIDTH) then
                     v_color_out := COLOR_GRAY;
+                end if;
+
+                -- Draw the projectile ball
+                if proj_pixel_valid = '1' then
+                    v_color_out := proj_pixel_rgb;
                 end if;
 
             when WIN =>

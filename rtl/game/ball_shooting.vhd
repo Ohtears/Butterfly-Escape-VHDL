@@ -8,7 +8,7 @@ use work.board_pkg.all;
 
 entity ball_shooting is
     generic (
-        SHOOT_COOLDOWN: integer := 1000 -- 1000ms
+        SHOOT_COOLDOWN : integer := 1000 -- 1000ms
     );
 
     port (
@@ -23,6 +23,7 @@ entity ball_shooting is
         timer_1sec   : in std_logic;
 
         spawn_color  : out color_t;
+        player_shot  : out std_logic; -- i added this because if the player shoots when the cannon could be in cooldown mode.
         degree_out   : out integer range -90 to 90
 
     );
@@ -30,10 +31,11 @@ end entity;
 
 architecture rtl of ball_shooting is
     
-    signal deg_reg       : integer range -90 to 90 := 0;
+    signal deg_reg           : integer range -90 to 90 := 0;
     
-    signal shoot_counter : integer;
-    signal can_shoot     : std_logic;
+    signal random_ball_color : color_t; -- the ball that is randomly generated to shoot
+    signal shoot_counter     : integer;
+    signal can_shoot         : std_logic;
     
     -- fsm types
     signal player_state  : player_state_t;
@@ -47,11 +49,11 @@ begin
     begin
         color_val := to_integer(unsigned(lfsr_state(5 downto 0))) mod 5;
         case color_val is
-            when 0 => spawn_color <= RED;
-            when 1 => spawn_color <= BLUE;
-            when 2 => spawn_color <= GREEN;
-            when 3 => spawn_color <= YELLOW;
-            when others => spawn_color <= PURPLE;
+            when 0 => random_ball_color      <= RED;
+            when 1 => random_ball_color      <= BLUE;
+            when 2 => random_ball_color      <= GREEN;
+            when 3 => random_ball_color      <= YELLOW;
+            when others => random_ball_color <= PURPLE;
         end case;
     end process;
 
@@ -111,7 +113,28 @@ begin
         
         elsif rising_edge(clk) then
             player_state <= NEXT_STATE;
-            
+
+            if NEXT_STATE = Ready and player_state = Waiting then
+                spawn_color <= random_ball_color;
+            end if;
+
+            case NEXT_STATE is 
+                when IDLE => 
+                    player_shot <= '0';
+
+                when Waiting =>
+                    player_shot <= '0';
+
+                when Ready => 
+                    player_shot <= '0';
+
+                when Fire => 
+                    player_shot <= '1';
+
+                when others => 
+                    player_shot <= '0';
+
+            end case;
         end if;
     end process;
 
@@ -124,11 +147,11 @@ begin
         elsif rising_edge(clk) then
             if turn_left = '1' then
                 if deg_reg > -90 then
-                    deg_reg <= deg_reg - 5;
+                    deg_reg <= deg_reg - 15;
                 end if;
             elsif turn_right = '1' then
                 if deg_reg < 90 then
-                    deg_reg <= deg_reg + 5;
+                    deg_reg <= deg_reg + 15;
                 end if;
             end if;
         end if;

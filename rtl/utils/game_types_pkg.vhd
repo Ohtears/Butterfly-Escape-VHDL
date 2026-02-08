@@ -23,10 +23,7 @@ package game_types_pkg is
         QUEUE,
         SPAWNING_AND_SHIFTING,
         CHECKING,
-        EXPLODING,
-        DUMMY1,
-        DUMMY2,
-        DUMMY3
+        EXPLODING
     );
 
     type board_gen_state_t is (
@@ -34,6 +31,12 @@ package game_types_pkg is
         GENERATING,
         SORTING,
         DONE
+    );
+
+    type proj_state_t is ( 
+        IDLE,
+        FLYING,
+        HIT
     );
 
 end package;

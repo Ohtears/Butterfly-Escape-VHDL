@@ -79,7 +79,7 @@ begin
     dut: entity work.butterfly_escape
         port map (
             CLOCK_50         => clk,
-            CLOCK2_50        => '0',
+            CLOCK2_50        => clk,
             reset_n          => reset_n,
             Key(3)           => turn_left,
             Key(2)           => start_p,
