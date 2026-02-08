@@ -107,13 +107,17 @@ begin
                     -- Pack into RAM format:
                     -- [31:22] = screen_x (10 bits)
                     -- [21:12] = screen_y (10 bits)
-                    -- [11:9] = color (3 bits)
-                    -- [8:1]   = unused
-                    -- [0]     = valid (1 bit)
+                    -- [11:9]  = color    (3 bits)
+                    -- [8:6]   = x_grid   (3 bits)
+                    -- [5:3]   = y_grid   (3 bits) 
+                    -- [2:1]   = unused   (2 bits)
+                    -- [0]     = valid    (1 bit)
                     ram_wdata <= std_logic_vector(to_unsigned(screen_x, 10)) &
                                  std_logic_vector(to_unsigned(screen_y, 10)) &
                                  color_bits &
-                                 "00000000" &
+                                 std_logic_vector(to_unsigned((board_array(to_integer(write_idx)).x), 3)) &
+                                 std_logic_vector(to_unsigned((board_array(to_integer(write_idx)).y), 3)) &
+                                 "00" &
                                  is_valid;
                     
                     ram_addr <= std_logic_vector(write_idx(4 downto 0));
