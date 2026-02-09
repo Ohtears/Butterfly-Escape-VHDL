@@ -17,11 +17,12 @@ entity ball_shift_fsm is
         lfsr_state          : in std_logic_vector(31 downto 0);
         last_position_index : in integer range 2 to 31;
         board_array         : in spiral_path_t;
-        ball_impact_pos     : in ball_position;
         game_state          : in game_state_t;
         board_gen_is_valid  : in std_logic;
         ball_impact         : in std_logic;
-        
+        ball_impact_idx     : in integer range 0 to MAX_PATH_LENGTH - 1;
+        ball_impact_color   : in color_t;
+        timer_2sec          : in std_logic;
 
         write_board_to_mem  : out std_logic;
         balls_removed_t     : out integer range 0 to 99;
@@ -37,12 +38,22 @@ end ball_shift_fsm;
 
 architecture rtl of ball_shift_fsm is
 
-    signal spawn_counter   : integer;
     signal spawn_trigger_s : std_logic;
     signal spawn_color     : color_t;  -- Random color for spawned ball
     
+    signal temp_ball_pos_reg    : spiral_path_t;
+    signal shift_counter        : integer range -1 to MAX_PATH_LENGTH - 1;
+    signal explosive_counter_1  : integer range -1 to MAX_PATH_LENGTH - 1;
+    signal explosive_counter_2  : integer range -1 to MAX_PATH_LENGTH - 1;
+    signal explosive_counter_3  : integer range -1 to MAX_PATH_LENGTH - 1;
+    signal impact_handled : std_logic;
+    signal left_side_compl : std_logic;
+    signal right_side_compl : std_logic;
     signal ball_state : ball_op_state_t;
     signal NEXT_STATE : ball_op_state_t;
+    signal pending_impact       : std_logic;
+    signal pending_impact_idx   : integer range 0 to MAX_PATH_LENGTH - 1;
+    signal pending_impact_color : color_t;
 
     signal shifted_board_array : spiral_path_t;
     signal end_position_filled : std_logic;
@@ -52,7 +63,7 @@ architecture rtl of ball_shift_fsm is
     type group_map_t is array (MAX_PATH_LENGTH - 1 downto 0) of std_logic; -- '1' means this index is part of a group of 3+
     type group_map_by_color_t is array (color_t) of group_map_t; 
     signal group_map_by_color : group_map_by_color_t;
-    
+    signal temp_group_reg : group_map_by_color_t;
     signal balls_removed_reg : integer range 0 to 99;
     
 begin
@@ -75,29 +86,14 @@ begin
         end case;
     end process;
     
-    -- TODO: Merge with global timer
+
     -- Spawn timer: triggers spawn 
-    spawn_trig: process(clk, reset_n)
-        variable cycles_per_spawn : integer;
+    spawn_trig: process(timer_2sec, game_state)
     begin
-        if reset_n = '0'then
-            spawn_counter   <= 0;
-            spawn_trigger_s <= '0';
-        elsif rising_edge(clk) then
-            spawn_trigger_s <= '0';
-            
-            if game_state = Game then
-                -- Avoid overflow: divide first, then multiply
-                cycles_per_spawn := (50_000_000 / 1000) * SPAWN_RATE_MS;
-                
-                if spawn_counter >= cycles_per_spawn - 1 then
-                    spawn_counter   <= 0;
-                    spawn_trigger_s <= '1';
-                else
-                    spawn_counter <= spawn_counter + 1;
-                end if;
-            else
-                spawn_counter <= 0;
+        spawn_trigger_s <= '0';
+        if game_state = Game then
+            if timer_2sec = '1' then
+                spawn_trigger_s <= '1';
             end if;
         end if;
     end process;
@@ -132,11 +128,11 @@ begin
         group_map_by_color <= temp_map;
     end process;
 
-
     ------------------------------------------------------------------
     -- Ball FSM Transitions 
     ------------------------------------------------------------------
-    fsm_change_process: process(ball_state, board_gen_is_valid, game_state, spawn_trigger_s, ball_impact)
+    fsm_change_process: process(ball_state, board_gen_is_valid, game_state, spawn_trigger_s, pending_impact,
+     write_board_to_mem, match_found, left_side_compl, right_side_compl)
     begin
         
         NEXT_STATE <= ball_state;
@@ -153,24 +149,60 @@ begin
                     end if;
 
                 when QUEUE => 
-                    if spawn_trigger_s = '1' then
+                    if pending_impact = '1' then
+                        NEXT_STATE <= CHECKING;
+
+                    elsif spawn_trigger_s = '1' then
                         NEXT_STATE <= SPAWNING_AND_SHIFTING;
                     
-                    elsif ball_impact = '1' then
-                        NEXT_STATE <= CHECKING;
                     else 
                         NEXT_STATE <= QUEUE;
                     end if;
                 
-                when CHECKING => 
-                    NEXT_STATE <= EXPLODING;
+                when CHECKING => -- * in this stage i only add the player ball and shift the balls after it.  
+                    if write_board_to_mem = '1' then    
+                        NEXT_STATE <= EXPLODING;
+                    else 
+                        NEXT_STATE <= CHECKING;
+
+                    end if;
 
                 when EXPLODING => 
-                    NEXT_STATE <= QUEUE;
+                    if match_found = '1' then
+                        NEXT_STATE <= EXPLODING_LEFT;
+                    else
+                        NEXT_STATE <= QUEUE;
+                    end if;
 
-                when SPAWNING_AND_SHIFTING => 
-                    NEXT_STATE     <= QUEUE;    
-                
+                when EXPLODING_LEFT => 
+                    if left_side_compl = '1' then
+                        NEXT_STATE <= EXPLODING_RIGHT;
+                    else
+                        NEXT_STATE <= EXPLODING_LEFT;
+                    end if;
+
+                when EXPLODING_RIGHT =>
+                    if right_side_compl = '1' then 
+                        NEXT_STATE <= EXPLODING_COMPACT;
+                    else 
+                        NEXT_STATE <= EXPLODING_RIGHT;
+                    end if;
+
+                when EXPLODING_COMPACT => 
+                    if write_board_to_mem = '1' then    
+                        NEXT_STATE <= QUEUE;
+
+                    else
+                        NEXT_STATE <= EXPLODING_COMPACT;
+                    end if;
+
+                when SPAWNING_AND_SHIFTING =>
+                    if write_board_to_mem = '1' then
+                        NEXT_STATE <= QUEUE;
+                    else
+                        NEXT_STATE <= SPAWNING_AND_SHIFTING;
+                    end if; 
+
                 when others => 
                     NEXT_STATE     <= IDLE;
             end case;
@@ -182,151 +214,227 @@ begin
     
     -- Main process
     fsm_clk_process: process(clk, reset_n)
-        variable temp_ball_pos  : spiral_path_t;
-        variable path_lookup    : path_lookup_t;
-        variable impact_index   : integer range -1 to 31;
         variable balls_removed  : integer range 0 to 32;
     begin
-        temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-        path_lookup    := (others => (others => PATH_INVALID));
-        impact_index   := 0;
         balls_removed  := 0;
-        
+
         if reset_n = '0'then
             shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+            temp_ball_pos_reg   <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
             ball_state          <= IDLE;
             match_found         <= '0';
             balls_removed_reg   <= 0;
             write_board_to_mem  <= '0';
+            shift_counter       <= MAX_PATH_LENGTH - 1;
+            temp_group_reg <= (others => (others => '0'));
+            explosive_counter_3 <= 0;
+            explosive_counter_2 <= 0;
+            explosive_counter_1 <= 0;
+            left_side_compl <= '0';
+            right_side_compl <= '0';
+            pending_impact <= '0';
+            pending_impact_idx <= 0;
+            pending_impact_color <= NO_BALL;
+            
 
         elsif rising_edge(clk) then
             ball_state <= NEXT_STATE;
+
+            if ball_impact = '1' and pending_impact = '0' then --* added this because impact could happen when we are not in the queue state
+                pending_impact       <= '1';
+                pending_impact_idx   <= ball_impact_idx;
+                pending_impact_color <= ball_impact_color;
+            end if;
 
             if game_state = Game then -- * a feedback loop is created after the board_array is inserted as an input
 
                 case NEXT_STATE is 
 
                     when SPAWNING_AND_SHIFTING => 
-                        
-                        temp_ball_pos(0) := (x => 3, y => 4, ball => (color => spawn_color));
                         -- ? spawning position (3, 4) is always at index 0 at both deterministic & random 
+                        
+                        if shift_counter > 0 then
+                            temp_ball_pos_reg(0) <= (x => 3, y => 4, ball => (color => spawn_color));
 
-                        for i in MAX_PATH_LENGTH - 1 downto 1 loop
-                            
-                            temp_ball_pos(i).x  := shifted_board_array(i).x; --first copy the x,y values 
-                            temp_ball_pos(i).y  := shifted_board_array(i).y;
-                
-                            temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
-                        end loop;
+                            temp_ball_pos_reg(shift_counter).x    <= shifted_board_array(shift_counter).x;
+                            temp_ball_pos_reg(shift_counter).y    <= shifted_board_array(shift_counter).y;
+                            temp_ball_pos_reg(shift_counter).ball <= shifted_board_array(shift_counter-1).ball;
+                            shift_counter <= shift_counter - 1;
+                            write_board_to_mem <= '0';
 
-                        shifted_board_array <= temp_ball_pos;
-                        temp_ball_pos  := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+                        else
+                            shifted_board_array <= temp_ball_pos_reg;
+                            write_board_to_mem  <= '1';
+
+                        end if;
                         match_found         <= '0'; 
-                        write_board_to_mem  <= '1'; 
+                        temp_group_reg <= (others => (others => '0'));
+                        explosive_counter_2 <= 0;
+                        explosive_counter_3 <= 0;
+                        explosive_counter_1 <= 0;
+                        left_side_compl <= '0';
+                        right_side_compl <= '0';
+                    
 
                     when QUEUE =>
                         shifted_board_array <= shifted_board_array;
+                        temp_ball_pos_reg   <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         match_found         <= '0'; 
                         write_board_to_mem  <= '0'; 
-
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+                        temp_group_reg <= (others => (others => '0'));
+                        explosive_counter_2 <= 0;
+                        explosive_counter_1 <= 0;
+                        left_side_compl <= '0';
+                        right_side_compl <= '0';
+                        explosive_counter_3 <= 0;
+            
 
                     when CHECKING => --! edge case: if the ball is shooted at an empty position it will continue to shift without falling back
-                        path_lookup  := generate_path_lookup(shifted_board_array);                        
-                        impact_index := path_lookup(ball_impact_pos.y, ball_impact_pos.x);
+                        -- shift the positions after the impact and keep the ones behind it
+                        -- ! edge case: if impact happens when we are in the shifting stages.  todo: we need to hold impact
+                        if pending_impact_idx <= shift_counter and shift_counter > 0 then
+                            temp_ball_pos_reg(shift_counter).x    <= shifted_board_array(shift_counter).x;
+                            temp_ball_pos_reg(shift_counter).y    <= shifted_board_array(shift_counter).y;
+                            temp_ball_pos_reg(shift_counter).ball <= shifted_board_array(shift_counter-1).ball;
+                            shift_counter <= shift_counter - 1;
+                            write_board_to_mem <= '0';
 
-                        if impact_index /= PATH_INVALID then
-                            temp_ball_pos := shifted_board_array; 
+                        elsif shift_counter >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx).ball.color <= pending_impact_color;
 
-                            for i in MAX_PATH_LENGTH - 1 downto 1 loop
-                                
-                                if impact_index <= i then -- shift the positions after the impact and keep the ones behind it
-                                    temp_ball_pos(i).ball := shifted_board_array(i-1).ball;
-                                end if;
-                            end loop;
-    
-                            temp_ball_pos(impact_index).ball := ball_impact_pos.ball;
-                            shifted_board_array   <= temp_ball_pos;
-                            write_board_to_mem  <= '1'; 
-                        
-                        else
-                            shifted_board_array <= shifted_board_array;
-                            write_board_to_mem  <= '0'; 
-                        end if;
-                        
-                        temp_ball_pos := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-                        path_lookup   := (others => (others => PATH_INVALID));
-                        match_found         <= '0'; 
+                            temp_ball_pos_reg(shift_counter).x    <= shifted_board_array(shift_counter).x;
+                            temp_ball_pos_reg(shift_counter).y    <= shifted_board_array(shift_counter).y;
+                            temp_ball_pos_reg(shift_counter).ball <= shifted_board_array(shift_counter).ball;
+                            shift_counter <= shift_counter - 1;
 
-                    when EXPLODING => 
-                        path_lookup  := generate_path_lookup(shifted_board_array);                        
-                        impact_index := path_lookup(ball_impact_pos.y, ball_impact_pos.x);
-
-                        if impact_index /= PATH_INVALID then
-
-                            temp_ball_pos := shifted_board_array;
-                            
-                            if group_map_by_color(ball_impact_pos.ball.color)(impact_index) = '1' then
-                                -- eliminate all positions to the left of and including impact_index
-                                for i in 0 to MAX_PATH_LENGTH - 1 loop
-                                    if i <= impact_index then
-                                        if group_map_by_color(ball_impact_pos.ball.color)(impact_index - i) = '1' then
-                                            temp_ball_pos(impact_index - i).ball.color := NO_BALL;
-                                            balls_removed := balls_removed + 1;
-                                        else
-                                            exit;
-                                        end if;
-                                    end if;
-                                end loop;
-                                
-                                -- eliminate all positions to the left of and including impact_index
-                                for i in 1 to MAX_PATH_LENGTH - 1 loop
-                                    if impact_index + i < MAX_PATH_LENGTH then
-                                        if group_map_by_color(ball_impact_pos.ball.color)(impact_index + i) = '1' then
-                                            temp_ball_pos(impact_index + i).ball.color := NO_BALL;
-                                            balls_removed := balls_removed + 1;
-                                        else
-                                            exit;
-                                        end if;
-                                    end if;
-                                end loop;
-
-                                for i in 0 to MAX_PATH_LENGTH - 1 loop
-                                    if i < impact_index then
-                                        null; -- shift the balls to fill the empty gap
-                                    elsif i + balls_removed < MAX_PATH_LENGTH then
-                                        temp_ball_pos(i).ball := temp_ball_pos(i + balls_removed).ball;
-                                    else
-                                        temp_ball_pos(i).ball.color := NO_BALL;
-                                    end if;
-                                end loop;
-
-                            end if;
-
-                            -- TODO in order to optimize this furtuer the following functionalities need to be implemented in multiple clock cycles rather than one
-                            -- TODO : EXPLODING : (making explotion and gap filling happen in multiple clock cyles)
-                            -- TODO : SPAWNING_AND_SHIFTING: (making the entire shifting mechanism happen in multiple clock cycles rather than 1)
-
-                            shifted_board_array <= temp_ball_pos;
-                            match_found         <= '1'; 
+                        else 
+                            shifted_board_array <= temp_ball_pos_reg;
                             write_board_to_mem  <= '1';
 
-                        else
-                            shifted_board_array <= shifted_board_array;
-                            match_found         <= '0'; 
-                            write_board_to_mem  <= '0'; 
                         end if;
+
+                        temp_group_reg <= (others => (others => '0'));
+                        match_found <= '0'; 
+                        explosive_counter_3 <= 0;
+                        explosive_counter_2 <= 0;
+                        explosive_counter_1 <= 0;
+                        left_side_compl <= '0';
+                        right_side_compl <= '0';
+                            
+
+                    when EXPLODING => 
+                        temp_ball_pos_reg   <= shifted_board_array;
+                        write_board_to_mem  <= '0';
+                        shifted_board_array <= shifted_board_array;
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+
+                        if group_map_by_color(pending_impact_color)(pending_impact_idx) = '1' then
+                            temp_group_reg <= group_map_by_color;
+                            match_found <= '1';
+                        else
+                            match_found <= '0';
+                        end if;
+
+                        explosive_counter_3 <= 0;
+                        explosive_counter_2 <= 0;
+                        explosive_counter_1 <= 0;          
+                        left_side_compl <= '0';
+                        right_side_compl <= '0';
                         
+
+                    when EXPLODING_LEFT => 
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+                        write_board_to_mem  <= '0';
+                        explosive_counter_3 <= 0;
+                        explosive_counter_2 <= 0;
+                        shifted_board_array <= shifted_board_array;
+                        match_found         <= '0'; 
+                        right_side_compl <= '0';
+
+                        -- eliminate all positions to the left of and including ball_impact_idx
+                        if explosive_counter_1 <= MAX_PATH_LENGTH - 1 and explosive_counter_1 <= pending_impact_idx and
+                            temp_group_reg(pending_impact_color)(pending_impact_idx - explosive_counter_1) = '1' then
+                                temp_ball_pos_reg(pending_impact_idx - explosive_counter_1).ball.color <= NO_BALL;
+
+                                balls_removed := balls_removed + 1;
+                                explosive_counter_1 <= explosive_counter_1 + 1;
+                        else
+                            left_side_compl <= '1';
+                        end if;
+
                         balls_removed_reg <= balls_removed + balls_removed_reg; 
 
-                        temp_ball_pos := (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
-                        path_lookup   := (others => (others => PATH_INVALID));
 
+                    when EXPLODING_RIGHT => 
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+                        explosive_counter_3 <= 0;
+                        write_board_to_mem  <= '0';
+                        explosive_counter_1 <= 0;
+                        shifted_board_array <= shifted_board_array;
+                        match_found         <= '0'; 
+                        left_side_compl <= '0';
+                        
+                        -- eliminate all positions to the right of ball_impact_idx
+
+                        if explosive_counter_2 + pending_impact_idx < MAX_PATH_LENGTH - 1 and
+                            temp_group_reg(pending_impact_color)(pending_impact_idx + explosive_counter_2 + 1) = '1' then
+                                temp_ball_pos_reg(pending_impact_idx + explosive_counter_2 + 1).ball.color <= NO_BALL;
+
+                                balls_removed := balls_removed + 1;
+                                explosive_counter_2 <= explosive_counter_2 + 1;
+                        else
+                            right_side_compl <= '1';
+                        end if;
+
+                        balls_removed_reg <= balls_removed + balls_removed_reg; 
+
+                    when EXPLODING_COMPACT => 
+
+                        explosive_counter_1 <= 0;
+                        explosive_counter_2 <= 0;
+                        match_found         <= '0'; 
+                        left_side_compl     <= '0';
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+                        right_side_compl    <= '0';
+
+                        if explosive_counter_3 < MAX_PATH_LENGTH - 1 then
+
+                            if explosive_counter_3 >= pending_impact_idx then
+                                if explosive_counter_3 + balls_removed_reg < MAX_PATH_LENGTH then
+                                    -- shift left
+                                    temp_ball_pos_reg(explosive_counter_3).ball <=
+                                        temp_ball_pos_reg(explosive_counter_3 + balls_removed_reg).ball;
+                                else
+                                    -- fill gap at end
+                                    temp_ball_pos_reg(explosive_counter_3).ball.color <= NO_BALL;
+                                end if;
+                            end if;
+                        
+                            -- advance counter in exactly one place
+                            explosive_counter_3 <= explosive_counter_3 + 1;
+                        
+                        else
+                            -- finished processing entire path
+                            shifted_board_array <= temp_ball_pos_reg;
+                            write_board_to_mem  <= '1';
+                            pending_impact <= '0';
+                            pending_impact_idx <= 0;
+                            pending_impact_color <= NO_BALL;
+                        end if;
 
                     when others =>
+                        temp_ball_pos_reg   <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                         balls_removed_reg   <= 0;
                         match_found         <= '0'; 
                         write_board_to_mem  <= '0'; 
+                        shift_counter       <= MAX_PATH_LENGTH - 1;
+                        left_side_compl <= '0';
+                        right_side_compl <= '0';    
+                        pending_impact <= '0';
+                        pending_impact_idx <= 0;
+                        pending_impact_color <= NO_BALL;            
 
                 end case;
 
@@ -335,14 +443,28 @@ begin
                 balls_removed_reg <= 0;
                 match_found         <= '0'; 
                 write_board_to_mem  <= '1'; 
-
+                shift_counter       <= MAX_PATH_LENGTH - 1;
+                temp_ball_pos_reg   <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+                left_side_compl <= '0';
+                right_side_compl <= '0';
+                pending_impact <= '0';
+                pending_impact_idx <= 0;
+                pending_impact_color <= NO_BALL;
+                
 
             else
                 shifted_board_array <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
+                temp_ball_pos_reg   <= (others => (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)));
                 balls_removed_reg   <= 0;
                 match_found         <= '0'; 
-                write_board_to_mem  <= '0'; 
-
+                write_board_to_mem  <= '0';
+                shift_counter       <= MAX_PATH_LENGTH - 1; 
+                left_side_compl <= '0';
+                right_side_compl <= '0';
+                pending_impact <= '0';
+                pending_impact_idx <= 0;
+                pending_impact_color <= NO_BALL;
+                
             end if;
         end if;
     end process;

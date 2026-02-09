@@ -350,8 +350,8 @@ begin
                     v_color_out := "000001000000"; -- Darker green for cannon area
                 end if;
 
-                -- -- Draw the spiral path lines connecting the balls
-                -- -- Path lines should be drawn FIRST, so balls appear on top
+                -- Draw the spiral path lines connecting the balls
+                -- Path lines should be drawn FIRST, so balls appear on top
                 -- for i in 0 to MAX_PATH_LENGTH-2 loop
                 --     exit when board_array(i).x = PATH_INVALID or board_array(i).y = PATH_INVALID;
                 --     exit when board_array(i+1).x = PATH_INVALID or board_array(i+1).y = PATH_INVALID;

@@ -78,8 +78,8 @@ architecture rtl of butterfly_escape is
 
     signal last_position_index : integer range 2 to 31;
 
-    signal ball_impact_position : ball_position; -- this signal hasn't been used
-    signal ball_impact : std_logic; -- this signal hasn't been used
+    signal ball_impact_idx : integer range 0 to MAX_PATH_LENGTH - 1;
+    signal ball_impact : std_logic;
 
     signal balls_removed : integer range 0 to 99;
     signal player_ball_color : color_t;
@@ -99,7 +99,8 @@ architecture rtl of butterfly_escape is
     -- timer signals
     signal timer_500ms : std_logic;
     signal timer_1sec : std_logic;
-    signal timer_2sec : std_logic; -- TODO 
+    signal timer_2sec : std_logic;
+    signal timer_3sec : std_logic;
 
     -- push button signals
     signal start_game : std_logic;
@@ -167,8 +168,10 @@ begin
             lfsr_state          => random_32bit,
             new_board_array     => shifted_board_array,
             lose_condition      => lose_condition,
-            ball_impact_pos     => ball_impact_position,
+            ball_impact_idx     => ball_impact_idx,
+            ball_impact_color   => projectile_color,
             ball_impact         => ball_impact,
+            timer_2sec          => timer_2sec,
             last_position_index => last_position_index,
             balls_removed_t     => balls_removed,
             match_found         => match_found,
@@ -190,7 +193,7 @@ begin
             game_state          => game_state_sig,
             spawn_color         => player_ball_color,
             degree_out          => degree_sig,
-            timer_1sec          => timer_1sec,
+            timer_3sec          => timer_3sec,
             player_shot         => player_has_shot
 
         );
@@ -377,10 +380,9 @@ begin
             proj_x          => proj_x_sig,
             proj_y          => proj_y_sig,
             proj_valid      => proj_is_air_borne,
-            proj_color      => projectile_color,
             board_array     => shifted_board_array,
             impact_occured  => ball_impact,
-            ball_impact_pos => ball_impact_position
+            ball_impact_idx => ball_impact_idx
         );
     
     ------------------------------------------------------------------

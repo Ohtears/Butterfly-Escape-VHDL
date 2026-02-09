@@ -23,7 +23,11 @@ package game_types_pkg is
         QUEUE,
         SPAWNING_AND_SHIFTING,
         CHECKING,
-        EXPLODING
+        EXPLODING,
+        EXPLODING_LEFT,
+        EXPLODING_RIGHT,
+        EXPLODING_COMPACT
+
     );
 
     type board_gen_state_t is (

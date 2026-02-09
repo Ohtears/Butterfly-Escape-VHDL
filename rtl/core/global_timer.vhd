@@ -15,7 +15,8 @@ entity global_timer is
         tick_500ms   : out std_logic;  -- 500 millisecond tick 
         tick_1s      : out std_logic;  -- 1 second tick
         tick_2s      : out std_logic;  -- 2 second tick
-        
+        tick_3s      : out std_logic;  -- 3 second tick
+
         ms_count     : out unsigned(9 downto 0);  -- 0-999 ms
         sec_count    : out unsigned(5 downto 0)   -- 0-59 seconds
     );
@@ -27,12 +28,14 @@ architecture rtl of global_timer is
     constant CYCLES_500MS : integer := CLK_FREQ_HZ / 2;
     constant CYCLES_1S    : integer := CLK_FREQ_HZ;
     constant CYCLES_2S    : integer := CLK_FREQ_HZ * 2;
+    constant CYCLES_3S    : integer := CLK_FREQ_HZ * 3;
     
     signal counter_1ms   : integer range 0 to CYCLES_1MS - 1;
     signal counter_500ms  : integer range 0 to CYCLES_500MS - 1;
     signal counter_1s     : integer range 0 to CYCLES_1S - 1;
     signal counter_2s     : integer range 0 to CYCLES_2S - 1;
-    
+    signal counter_3s     : integer range 0 to CYCLES_3S - 1;
+
     signal ms_count_internal  : unsigned(9 downto 0);
     signal sec_count_internal : unsigned(5 downto 0);
     
@@ -139,5 +142,27 @@ begin
             end if;
         end if;
     end process;
+
+    -- 3 seconds tick generator 
+    process(clk, reset_n)
+    begin
+        if reset_n = '0' then
+            counter_3s <= 0;
+            tick_3s <= '0';
+        elsif rising_edge(clk) then
+            tick_3s <= '0';
+            if enable = '1' then
+                if counter_3s >= CYCLES_3S - 1 then
+                    counter_3s <= 0;
+                    tick_3s <= '1';
+                else
+                    counter_3s <= counter_3s + 1;
+                end if;
+            else
+                counter_3s <= 0;
+            end if;
+        end if;
+    end process;
+
 
 end architecture;

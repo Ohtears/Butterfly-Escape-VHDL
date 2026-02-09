@@ -13,12 +13,11 @@ entity collision_detector is
         proj_x          : in  integer range 0 to 639;
         proj_y          : in  integer range 0 to 479;
         proj_valid      : in  std_logic;  -- active high when projectile is active
-        proj_color      : in  color_t;
           
         board_array     : in  spiral_path_t;
         
         impact_occured  : out std_logic;
-        ball_impact_pos : out ball_position
+        ball_impact_idx : out integer range 0 to MAX_PATH_LENGTH - 1
         
     );
 end entity;
@@ -31,6 +30,7 @@ architecture rtl of collision_detector is
     signal collision_found : std_logic;
     signal found_grid_x    : integer range -1 to BOARD_WIDTH  - 1;
     signal found_grid_y    : integer range -1 to BOARD_HEIGHT - 1;
+    signal found_index : integer range 0 to MAX_PATH_LENGTH - 1;
     
 begin
 
@@ -49,8 +49,7 @@ begin
         dy := 0;
         dx := 0;
         collision_found <= '0';
-        found_grid_x    <= PATH_INVALID;
-        found_grid_y    <= PATH_INVALID;
+        found_index <= 0;
         
         -- Only check if projectile is active
         if proj_valid = '1' then
@@ -78,8 +77,7 @@ begin
                         
                         if dist_sq <= COLLISION_RADIUS_SQ then
                             collision_found <= '1';
-                            found_grid_x <= grid_x_var;
-                            found_grid_y <= grid_y_var;
+                            found_index <= i;
                             exit;
                         end if;
                     end if;
@@ -94,11 +92,11 @@ begin
     begin
         if reset_n = '0' then
             impact_occured  <= '0';
-            ball_impact_pos <= (x => PATH_INVALID, y => PATH_INVALID, ball => (color => NO_BALL)); 
+            ball_impact_idx <= 0;
             
         elsif rising_edge(clk) then
             impact_occured  <= collision_found;
-            ball_impact_pos <= (x => found_grid_x, y => found_grid_y, ball => (color => proj_color));
+            ball_impact_idx <= found_index;
         end if;
     end process;
 

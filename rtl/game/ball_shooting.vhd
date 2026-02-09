@@ -7,9 +7,6 @@ use work.board_pkg.all;
 
 
 entity ball_shooting is
-    generic (
-        SHOOT_COOLDOWN : integer := 1000 -- 1000ms
-    );
 
     port (
         clk          : in std_logic;
@@ -20,7 +17,7 @@ entity ball_shooting is
         shoot        : in std_logic;
         turn_left    : in std_logic;
         turn_right   : in std_logic;
-        timer_1sec   : in std_logic;
+        timer_3sec   : in std_logic;
 
         spawn_color  : out color_t;
         player_shot  : out std_logic; -- i added this because if the player shoots when the cannon could be in cooldown mode.
@@ -58,11 +55,11 @@ begin
     end process;
 
     -- cooldown timer for shooting
-    spawn_trig: process(timer_1sec, game_state)
+    spawn_trig: process(timer_3sec, game_state)
     begin
         can_shoot <= '0';
         if game_state = Game then
-            if timer_1sec = '1' then
+            if timer_3sec = '1' then
                 can_shoot <= '1';
             end if;
         end if;

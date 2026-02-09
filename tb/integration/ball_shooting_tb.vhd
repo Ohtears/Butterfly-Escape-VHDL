@@ -18,7 +18,6 @@ entity ball_shooting_tb is
 end ball_shooting_tb;
 
 architecture testbench of ball_shooting_tb is
-
     -- Clock and reset
     signal clk                 : std_logic := '0';
     signal reset_n             : std_logic := '1';
@@ -33,6 +32,7 @@ architecture testbench of ball_shooting_tb is
     signal board_array         : spiral_path_t := (others => (x => 0, y => 0, ball => (color => NO_BALL)));
     signal board_is_valid      : std_logic := '0';
     signal last_position_index : integer range 2 to 31;
+    signal ball_impact_position : ball_position; -- this signal hasn't been used
 
     -- Main Game FSM signals
     signal start_game          : std_logic;
@@ -43,31 +43,30 @@ architecture testbench of ball_shooting_tb is
     signal degree              : integer range -90 to 90;
     signal score               : integer range 0 to 99;
     signal time_sec            : integer range 0 to 99;
+    signal game_time_sig            : integer range 0 to 99;
+    signal shifted_board_array : spiral_path_t;
 
     -- Ball shift FSM signals
     signal new_board_array : spiral_path_t;
     signal lose_condition  : std_logic;
     signal spawn_trigger   : std_logic;
-
-
-    -- Ball shooting signals
-    signal ball_impact_pos : ball_position;
-    signal ball_impact     : std_logic;
+    
+    -- timer signals
+    signal timer_500ms : std_logic;
+    signal timer_1sec : std_logic;
+    signal timer_2sec : std_logic; -- TODO 
 
     -- Timer for ball spawns
     constant SPAWN_RATE_MS     : integer := 1; -- ? Using a low number for testing
 
+    signal ball_impact_pos : ball_position;
+    signal ball_impact     : std_logic;
+    signal generated_board_array         : spiral_path_t;
+
     signal match_found : std_logic;
     signal balls_removed : integer range 0 to 99;
-
-    signal timer_1sec : std_logic;
-    
-    signal ram_we : std_logic;
-    signal ram_re : std_logic;
-    signal ram_addr : std_logic_vector(4 downto 0);
-    signal ram_rdata : std_logic_vector(31 downto 0);
-    signal ram_wdata : std_logic_vector(31 downto 0);
-
+    signal ball_impact_idx : integer range 0 to MAX_PATH_LENGTH - 1;
+    signal projectile_color : color_t;
 
     -- Helper procedures
 
@@ -83,7 +82,7 @@ architecture testbench of ball_shooting_tb is
         writeline(output, l);
         writeline(output, l);
         
-        PATH_LOOKUP := generate_path_lookup(new_board_array);
+        PATH_LOOKUP := generate_path_lookup(shifted_board_array);
         
         for row in 0 to BOARD_HEIGHT-1 loop
             for col in 0 to BOARD_WIDTH-1 loop
@@ -91,8 +90,8 @@ architecture testbench of ball_shooting_tb is
                 
                 if path_idx = PATH_INVALID then
                     grid(col+1) := '.'; 
-                elsif new_board_array(path_idx).ball.color /= NO_BALL then
-                    case new_board_array(path_idx).ball.color is
+                elsif shifted_board_array(path_idx).ball.color /= NO_BALL then
+                    case shifted_board_array(path_idx).ball.color is
                         when RED       => grid(col+1) := 'R';
                         when BLUE      => grid(col+1) := 'B';
                         when GREEN     => grid(col+1) := 'G';
@@ -112,156 +111,93 @@ architecture testbench of ball_shooting_tb is
         writeline(output, l);
     end procedure;
 
-    -- Component declarations
-    component lfsr_generator is
-        generic (
-            SEED : std_logic_vector(31 downto 0) := LFSR_DEFAULT_SEED
-        );
-        port (
-            clk             : in  std_logic;
-            reset_n         : in  std_logic;
-            enable          : in  std_logic;
-            seed_load       : in  std_logic;
-            seed_in         : in  std_logic_vector(31 downto 0);
-            rand_out        : out std_logic_vector(31 downto 0);
-            rand_valid      : out std_logic
-        );
-    end component;
-
-    component ball_shift_fsm is
-        generic (
-            SPAWN_RATE_MS   : integer := SPAWN_RATE_MS
-        );
-        port(
-            lfsr_state          : in std_logic_vector(31 downto 0);
-            board_array         : in spiral_path_t;
-            board_gen_is_valid  : in std_logic;
-            game_state          : in game_state_t;
-            new_board_array     : out spiral_path_t;
-            clk                 : in std_logic;
-            reset_n             : in std_logic;
-            lose_condition      : out std_logic;
-            spawn_trigger       : out std_logic;
-            last_position_index : in integer range 2 to 31;
-            
-            ball_impact_pos     : in ball_position;
-            ball_impact         : std_logic;
-            balls_removed_t     : out integer range 0 to 99;
-            match_found         : out std_logic;
-            write_board_to_mem  : out std_logic
-
-        );
-
-    end component;
-
-    component board_gen is
-        port (
-            clk              : in std_logic;
-            reset_n          : in std_logic;
-            start_generation : in std_logic;
-            random_mode      : in std_logic;  -- '1' for random, '0' for deterministic
-            lfsr_state       : in std_logic_vector(31 downto 0);
-            board_array      : out spiral_path_t;
-            game_state       : in game_state_t;
-            board_is_valid   : out std_logic;
-            last_position    : out integer range 2 to 31
-
-        );
-    end component;
-
-    component game_fsm is
-        port (
-            clk              : in  std_logic;
-            reset_n          : in  std_logic;
-            game_state       : out game_state_t;
-            score            : out integer range 0 to 99; 
-            time_sec         : out integer range 0 to 99;
-            lose_condition   : in std_logic;
-            board_is_valid   : in std_logic;
-            balls_removed    : in integer range 0 to 99;
-            timer_1sec       : in std_logic
-
-        );
-    
-    end component;
-
     begin 
-
-    -- Ball Shifter instantiation
-    uut_ballshift: ball_shift_fsm
-        port map (
-            clk                 =>  clk,
-            reset_n             => reset_n,
-            board_array         => board_array,
-            board_gen_is_valid  => board_is_valid,
-            game_state          => game_state,
-            lfsr_state          => lfsr_out,
-            new_board_array     => new_board_array,
-            lose_condition      => lose_condition,
-            spawn_trigger       => spawn_trigger,
-            last_position_index => last_position_index,
-            ball_impact_pos     => ball_impact_pos,
-            ball_impact         => ball_impact,
-            match_found         => match_found,
-            balls_removed_t     => balls_removed
-
-        );
-
-    -- LFSR generator instantiation
-    uut_lfsr: lfsr_generator
-        port map (
-            clk                 => clk,
-            reset_n             => reset_n,
-            enable              => '1',
-            seed_load           => '0',
-            seed_in             => x"12345678",
-            rand_out            => lfsr_out,
-            rand_valid          => lfsr_valid
-        );
-
-    -- Board generator instantiation
-    uut_board_gen: board_gen
-        port map (
-            clk                 => clk,
-            reset_n             => reset_n,
-            start_generation    => start_game,
-            lfsr_state          => lfsr_out,
-            random_mode         => random_mode,
-            board_array         => board_array,
-            game_state          => game_state,
-            board_is_valid      => board_is_valid,
-            last_position       => last_position_index
-
-        );
+        ------------------------------------------------------------------
+        -- Game FSM
+        ------------------------------------------------------------------
+        u_game_fsm: entity work.game_fsm
+            port map (
+                clk             => clk,
+                reset_n         => RESET_N,
+                game_state      => game_state,
+                balls_removed   => balls_removed,
+                -- score           => score_sig,
+                timer_1sec      => timer_1sec,
+                time_sec        => game_time_sig,
+                board_is_valid  => board_is_valid,
+                lose_condition  => lose_condition
     
-    -- Main Game FSM instantiation``
-    uut_game_fsm: game_fsm
-        port map (
-            clk                 => clk,
-            reset_n             => reset_n,
-            game_state          => game_state,
-            score               => score,
-            time_sec            => time_sec,
-            lose_condition      => lose_condition,
-            board_is_valid      => board_is_valid,
-            balls_removed       => balls_removed,
-            timer_1sec          => timer_1sec
-        );
+            );
+    
+        ------------------------------------------------------------------
+        -- Board Generator
+        ------------------------------------------------------------------
+        u_board_generator: entity work.board_gen
+            port map (
+                clk              => clk,
+                reset_n          => RESET_N,
+                start_generation => start_game,
+                random_mode      => random_mode,
+                lfsr_state       => lfsr_out,
+                board_array      => generated_board_array,
+                game_state       => game_state,
+                board_is_valid   => board_is_valid,
+                last_position    => last_position_index 
+    
+            );
 
-    u_ram: entity work.memory
+        ------------------------------------------------------------------
+        -- Ball Shift Finite State Machine
+        ------------------------------------------------------------------
+        u_ball_shift: entity work.ball_shift_fsm
         generic map (
-            AddrWidth =>  5,
-            DataWidth => 32
+            SPAWN_RATE_MS => 1
         )
-        port map (
-            clk       => clk,
-            WrEN      => ram_we,
-            RdEN      => ram_re,
-            Addr      => ram_addr,
-            dataout   => ram_rdata,
-            datain    => ram_wdata
-        );
+            port map (
+                clk                 => clk,
+                reset_n             => RESET_N,
+                board_array         => generated_board_array,
+                board_gen_is_valid  => board_is_valid, 
+                game_state          => game_state,
+                lfsr_state          => lfsr_out,
+                new_board_array     => shifted_board_array,
+                lose_condition      => lose_condition,
+                ball_impact         => ball_impact,
+                ball_impact_idx     => ball_impact_idx,
+                ball_impact_color   => projectile_color,
+                last_position_index => last_position_index,
+                balls_removed_t     => balls_removed,
+                match_found         => match_found,
+                -- write_board_to_mem  => write_board,
+                spawn_trigger       => spawn_trigger
+     
+            );
+    
+        ------------------------------------------------------------------
+        -- Linear Feedback Shift Register Generator
+        ------------------------------------------------------------------
+        u_lfsr: entity work.lfsr_generator
+            port map (
+                clk         => clk,
+                reset_n     => RESET_N,
+                enable      => '1',
+                seed_load   => '0',
+                seed_in     =>  x"00000000",
+                rand_out    => lfsr_out
+            );
 
+        ------------------------------------------------------------------
+        -- Timer
+        ------------------------------------------------------------------
+        u_timer: entity work.global_timer
+            port map (
+                clk          => clk,
+                reset_n      => RESET_N,
+                enable       => '1',
+                tick_500ms   => timer_500ms,
+                tick_1s      => timer_1sec,
+                tick_2s      => timer_2sec
+            );
 
     -- Clock 
     clk_process: process
@@ -300,14 +236,10 @@ architecture testbench of ball_shooting_tb is
 
         print_visual_board;
 
-        wait for CLK_PERIOD * 40;
-
-        ball_impact_pos <= (x => 0, y => 3, ball => (color => YELLOW));
-
-        print_visual_board;
+        projectile_color <= PURPLE;
+        ball_impact_idx <= 5;
 
         wait until spawn_trigger = '1';
-        wait for CLK_PERIOD * 2;
         print_visual_board;
 
         wait until spawn_trigger = '1';
@@ -342,8 +274,9 @@ architecture testbench of ball_shooting_tb is
 
         wait until spawn_trigger = '1';
 
-        wait for CLK_PERIOD * 5;
+        wait for CLK_PERIOD * 35;
 
+        report "This is a message";
         ball_impact <= '1';
 
         print_visual_board;
@@ -400,7 +333,7 @@ architecture testbench of ball_shooting_tb is
 
         print_visual_board;
 
-        ball_impact_pos <= (x => 4, y => 1, ball => (color => BLUE));
+        -- ball_impact_pos <= (x => 4, y => 1, ball => (color => BLUE));
 
         print_visual_board;
 
