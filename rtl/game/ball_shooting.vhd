@@ -17,11 +17,12 @@ entity ball_shooting is
         shoot        : in std_logic;
         turn_left    : in std_logic;
         turn_right   : in std_logic;
-        timer_3sec   : in std_logic;
+        timer_1sec   : in std_logic;
 
         spawn_color  : out color_t;
         player_shot  : out std_logic; -- i added this because if the player shoots when the cannon could be in cooldown mode.
-        degree_out   : out integer range -90 to 90
+        degree_out   : out integer range -90 to 90;
+        player_state_out : out player_state_t
 
     );
 end entity;
@@ -40,6 +41,8 @@ architecture rtl of ball_shooting is
         
 begin
 
+    player_state_out <= player_state;
+
     -- Convert LFSR to color (0-4 maps to 5 colors)
     ball_color_rnd: process(lfsr_state)
         variable color_val : integer;
@@ -55,11 +58,11 @@ begin
     end process;
 
     -- cooldown timer for shooting
-    spawn_trig: process(timer_3sec, game_state)
+    spawn_trig: process(timer_1sec, game_state)
     begin
         can_shoot <= '0';
         if game_state = Game then
-            if timer_3sec = '1' then
+            if timer_1sec = '1' then
                 can_shoot <= '1';
             end if;
         end if;
@@ -144,11 +147,11 @@ begin
         elsif rising_edge(clk) then
             if turn_left = '1' then
                 if deg_reg > -90 then
-                    deg_reg <= deg_reg - 15;
+                    deg_reg <= deg_reg - 5;
                 end if;
             elsif turn_right = '1' then
                 if deg_reg < 90 then
-                    deg_reg <= deg_reg + 15;
+                    deg_reg <= deg_reg + 5;
                 end if;
             end if;
         end if;

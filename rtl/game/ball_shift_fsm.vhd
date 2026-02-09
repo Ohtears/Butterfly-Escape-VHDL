@@ -8,7 +8,7 @@ use work.board_pkg.all;
 
 entity ball_shift_fsm is
     generic (
-        SPAWN_RATE_MS   : integer := 2000  -- Spawn new ball every 2000ms (also shifts existing balls)
+        SPAWN_RATE_MS   : integer := 4000  -- Spawn new ball every 2000ms (also shifts existing balls)
     );
     port (
         clk                 : in std_logic;
@@ -22,7 +22,7 @@ entity ball_shift_fsm is
         ball_impact         : in std_logic;
         ball_impact_idx     : in integer range 0 to MAX_PATH_LENGTH - 1;
         ball_impact_color   : in color_t;
-        timer_2sec          : in std_logic;
+        -- timer_2sec          : in std_logic;
 
         write_board_to_mem  : out std_logic;
         balls_removed_t     : out integer range 0 to 99;
@@ -38,6 +38,7 @@ end ball_shift_fsm;
 
 architecture rtl of ball_shift_fsm is
 
+    signal spawn_counter   : integer;
     signal spawn_trigger_s : std_logic;
     signal spawn_color     : color_t;  -- Random color for spawned ball
     
@@ -46,7 +47,6 @@ architecture rtl of ball_shift_fsm is
     signal explosive_counter_1  : integer range -1 to MAX_PATH_LENGTH - 1;
     signal explosive_counter_2  : integer range -1 to MAX_PATH_LENGTH - 1;
     signal explosive_counter_3  : integer range -1 to MAX_PATH_LENGTH - 1;
-    signal impact_handled : std_logic;
     signal left_side_compl : std_logic;
     signal right_side_compl : std_logic;
     signal ball_state : ball_op_state_t;
@@ -86,14 +86,29 @@ begin
         end case;
     end process;
     
-
+    -- TODO: Merge with global timer
     -- Spawn timer: triggers spawn 
-    spawn_trig: process(timer_2sec, game_state)
+    spawn_trig: process(clk, reset_n)
+        variable cycles_per_spawn : integer;
     begin
-        spawn_trigger_s <= '0';
-        if game_state = Game then
-            if timer_2sec = '1' then
-                spawn_trigger_s <= '1';
+        if reset_n = '0'then
+            spawn_counter   <= 0;
+            spawn_trigger_s <= '0';
+        elsif rising_edge(clk) then
+            spawn_trigger_s <= '0';
+            
+            if game_state = Game then
+                -- Avoid overflow: divide first, then multiply
+                cycles_per_spawn := (50_000_000 / 1000) * SPAWN_RATE_MS;
+                
+                if spawn_counter >= cycles_per_spawn - 1 then
+                    spawn_counter   <= 0;
+                    spawn_trigger_s <= '1';
+                else
+                    spawn_counter <= spawn_counter + 1;
+                end if;
+            else
+                spawn_counter <= 0;
             end if;
         end if;
     end process;
@@ -321,7 +336,7 @@ begin
                         explosive_counter_1 <= 0;
                         left_side_compl <= '0';
                         right_side_compl <= '0';
-                            
+                        pending_impact <= '0';
 
                     when EXPLODING => 
                         temp_ball_pos_reg   <= shifted_board_array;

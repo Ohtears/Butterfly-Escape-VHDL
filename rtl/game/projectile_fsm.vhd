@@ -50,13 +50,25 @@ architecture rtl of projectile_fsm is
         ratio := 0;
         abs_angle := abs(angle);
         case abs_angle is
-            when 0 => ratio := 0;    -- (sin 0 = 0)
+            when 0  => ratio := 0;   -- (sin 0 = 0.000)
+            when 5  => ratio := 1;   -- (sin 5 ≈ 0.087)
+            when 10 => ratio := 2;   -- (sin 10 ≈ 0.173)
             when 15 => ratio := 3;   -- (sin 15 ≈ 0.258)
-            when 30 => ratio := 5;   -- (sin 30 = 0.5)
+            when 20 => ratio := 3;   -- (sin 20 ≈ 0.342)
+            when 25 => ratio := 4;   -- (sin 25 ≈ 0.422)
+            when 30 => ratio := 5;   -- (sin 30 = 0.500)
+            when 35 => ratio := 6;   -- (sin 35 ≈ 0.573)
+            when 40 => ratio := 6;   -- (sin 40 ≈ 0.642)
             when 45 => ratio := 7;   -- (sin 45 ≈ 0.707)
+            when 50 => ratio := 8;   -- (sin 50 ≈ 0.766)
+            when 55 => ratio := 8;   -- (sin 55 ≈ 0.819)
             when 60 => ratio := 9;   -- (sin 60 ≈ 0.866)
+            when 65 => ratio := 9;   -- (sin 65 ≈ 0.906)
+            when 70 => ratio := 9;   -- (sin 70 ≈ 0.939)
             when 75 => ratio := 10;  -- (sin 75 ≈ 0.965)
-            when 90 => ratio := 10;  -- (sin 90 = 1.0)
+            when 80 => ratio := 10;  -- (sin 80 ≈ 0.984)
+            when 85 => ratio := 10;  -- (sin 85 ≈ 0.996)
+            when 90 => ratio := 10;  -- (sin 90 = 1.000)
             when others => ratio := 0;
         end case;
 
@@ -78,7 +90,7 @@ begin
         elsif rising_edge(clk) then
             move_tick <= '0';
             
-            if frame_counter >= 3 then  -- ~60Hz -- ! 833333
+            if frame_counter >= 833333 then  -- ~60Hz -- ! 833333
                 frame_counter <= (others => '0');
                 move_tick <= '1';
             else

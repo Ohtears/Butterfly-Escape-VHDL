@@ -278,6 +278,8 @@ architecture testbench of ball_shooting_tb is
 
         report "This is a message";
         ball_impact <= '1';
+        wait for 20 ns;
+        ball_impact <= '0';
 
         print_visual_board;
 
@@ -285,13 +287,31 @@ architecture testbench of ball_shooting_tb is
 
         print_visual_board;
 
-        wait for CLK_PERIOD * 1;
-
-        ball_impact <= '0';
-
-        wait for CLK_PERIOD * 50;
+        wait for CLK_PERIOD * 80;
 
         print_visual_board;
+        
+        wait until spawn_trigger = '1';
+        print_visual_board;
+
+        wait until spawn_trigger = '1';
+        print_visual_board;
+
+        wait until spawn_trigger = '1';
+        print_visual_board;
+
+        wait until spawn_trigger = '1';
+        print_visual_board;
+
+        wait until spawn_trigger = '1';
+        projectile_color <= RED;
+
+        ball_impact <= '1';
+        wait for 20 ns;
+        ball_impact <= '0';
+        wait for CLK_PERIOD * 80;
+        print_visual_board;
+
 
         for i in 1 to 100 loop
             wait until spawn_trigger = '1' or lose_condition = '1';

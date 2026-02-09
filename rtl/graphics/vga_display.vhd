@@ -27,6 +27,8 @@ entity vga_display is
         -- VGA inputs/outputs
         scanline_x       : in  std_logic_vector(10 downto 0);
         scanline_y       : in  std_logic_vector(10 downto 0);
+        player_state     : in  player_state_t;
+        player_color     : in color_t;
 
         -- Cannon Inputs
         proj_pixel_rgb   : in std_logic_vector(11 downto 0);
@@ -416,6 +418,20 @@ begin
                 if (y_pos >= BOARD_ORIGIN_Y - 2 and y_pos < BOARD_ORIGIN_Y + 2) and
                    (x_pos >= BOARD_ORIGIN_X and x_pos < BOARD_ORIGIN_X + BOARD_RENDER_WIDTH) then
                     v_color_out := COLOR_GRAY;
+                end if;
+
+                if player_state = Ready then
+                    -- Draw player's next ball indicator (small square to the right of cannon)
+                    if (x_pos >= 320 + 40 and x_pos < 320 + 60) and
+                    (y_pos >= 450 - 10 and y_pos < 450 + 10) then
+                        -- Border
+                        if (x_pos < 320 + 42 or x_pos >= 320 + 58) or 
+                        (y_pos < 450 - 8 or y_pos >= 450 + 8) then
+                            v_color_out := COLOR_WHITE;
+                        else
+                            v_color_out := color_to_rgb(player_color);
+                        end if;
+                    end if;
                 end if;
 
                 -- Draw the projectile ball

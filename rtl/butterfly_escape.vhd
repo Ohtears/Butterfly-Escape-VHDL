@@ -118,6 +118,7 @@ architecture rtl of butterfly_escape is
     signal proj_pixel_valid : std_logic;
     signal player_has_shot : std_logic;
     signal projectile_color : color_t;
+    signal player_state : player_state_t;
 
 begin
 
@@ -171,7 +172,7 @@ begin
             ball_impact_idx     => ball_impact_idx,
             ball_impact_color   => projectile_color,
             ball_impact         => ball_impact,
-            timer_2sec          => timer_2sec,
+            -- timer_2sec          => timer_2sec,
             last_position_index => last_position_index,
             balls_removed_t     => balls_removed,
             match_found         => match_found,
@@ -193,8 +194,9 @@ begin
             game_state          => game_state_sig,
             spawn_color         => player_ball_color,
             degree_out          => degree_sig,
-            timer_3sec          => timer_3sec,
-            player_shot         => player_has_shot
+            timer_1sec          => timer_1sec,
+            player_shot         => player_has_shot,
+            player_state_out    => player_state
 
         );
 
@@ -271,7 +273,8 @@ begin
             enable       => '1',
             tick_500ms   => timer_500ms,
             tick_1s      => timer_1sec,
-            tick_2s      => timer_2sec
+            tick_2s      => timer_2sec,
+            tick_3s      => timer_3sec
         );
 
     ------------------------------------------------------------------
@@ -344,6 +347,8 @@ begin
             ram_read_en      => ram_re,
             ram_read_addr    => ram_raddr,
             ram_is_ready     => write_done,
+            player_state     => player_state,
+            player_color     => player_ball_color,
             proj_pixel_rgb   => proj_pixel_color,
             proj_pixel_valid => proj_pixel_valid
         );

@@ -74,7 +74,8 @@ architecture testbench of shooting_tb is
     signal turn_right : std_logic;
 
     signal spawn_trigger : std_logic;
-
+    signal ball_impact_idx : integer range 0 to MAX_PATH_LENGTH - 1;
+    
     -- Trajectory signals
     signal traj_next_x : integer;
     signal traj_next_y : integer;
@@ -84,13 +85,16 @@ architecture testbench of shooting_tb is
     signal proj_pixel_color : std_logic_vector(11 downto 0);
     signal proj_pixel_valid : std_logic;
     signal player_has_shot : std_logic;
-
+    
     signal VGA_R  : std_logic_vector(3 downto 0);
     signal VGA_G  : std_logic_vector(3 downto 0);
     signal VGA_B  : std_logic_vector(3 downto 0);
     signal VGA_HS : std_logic;
     signal VGA_VS : std_logic;
+    signal name : std_logic;
+    signal player_state : player_state_t;
 
+    signal timer_3sec : std_logic;
 
     constant CLK_PERIOD        : time := 20 ns; -- 50MHz
     signal random_gen_mode : std_logic;
@@ -164,7 +168,7 @@ architecture testbench of shooting_tb is
                 clk              => clk,
                 reset_n          => RESET_N,
                 start_generation => start_game,
-                random_mode      => random_gen_mode,
+                random_mode      => SW(0),
                 lfsr_state       => random_32bit,
                 board_array      => generated_board_array,
                 game_state       => game_state_sig,
@@ -172,7 +176,7 @@ architecture testbench of shooting_tb is
                 last_position    => last_position_index 
     
             );
-
+    
         ------------------------------------------------------------------
         -- Ball Shift Finite State Machine
         ------------------------------------------------------------------
@@ -186,8 +190,10 @@ architecture testbench of shooting_tb is
                 lfsr_state          => random_32bit,
                 new_board_array     => shifted_board_array,
                 lose_condition      => lose_condition,
-                ball_impact_pos     => ball_impact_position,
+                ball_impact_idx     => ball_impact_idx,
+                ball_impact_color   => projectile_color,
                 ball_impact         => ball_impact,
+                -- timer_2sec          => timer_2sec,
                 last_position_index => last_position_index,
                 balls_removed_t     => balls_removed,
                 match_found         => match_found,
@@ -208,6 +214,7 @@ architecture testbench of shooting_tb is
                 turn_left           => turn_left,
                 turn_right          => turn_right,
                 game_state          => game_state_sig,
+                player_state_out        => player_state,
                 spawn_color         => player_ball_color,
                 degree_out          => degree_sig,
                 timer_1sec          => timer_1sec,
@@ -227,7 +234,7 @@ architecture testbench of shooting_tb is
                 seed_in     =>  x"00000000",
                 rand_out    => random_32bit
             );
-    
+        
         ------------------------------------------------------------------
         -- Timer
         ------------------------------------------------------------------
@@ -291,7 +298,32 @@ architecture testbench of shooting_tb is
                 ScanlineX => scanline_x,
                 ScanlineY => scanline_y
             );
-
+    
+        ------------------------------------------------------------------
+        -- VGA Display Manager
+        ------------------------------------------------------------------
+        u_vga_display: entity work.vga_display
+            port map (
+                clk              => clk,
+                reset_n          => RESET_N,
+                game_state       => game_state_sig,
+                degree           => degree_sig,
+                board_array      => shifted_board_array,
+                score            => score_sig,
+                scanline_x       => scanline_x,
+                scanline_y       => scanline_y,
+                color_out        => vga_color_in,
+                player_color     => projectile_color,
+                board_changed    => write_board,
+                player_state     => player_state,
+                ram_read_data    => ram_rdata,
+                ram_read_en      => ram_re,
+                ram_read_addr    => ram_raddr,
+                ram_is_ready     => write_done,
+                proj_pixel_rgb   => proj_pixel_color,
+                proj_pixel_valid => proj_pixel_valid
+            );
+    
         ------------------------------------------------------------------
         -- Projectile Finite State Machine
         ------------------------------------------------------------------
@@ -311,7 +343,7 @@ architecture testbench of shooting_tb is
                 proj_y          => proj_y_sig,
                 proj_airborne   => proj_is_air_borne,
                 proj_color      => player_ball_color,
-                proj_color_out  => projectile_color          
+                proj_color_out  => projectile_color
             );
     
         ------------------------------------------------------------------
@@ -324,12 +356,25 @@ architecture testbench of shooting_tb is
                 proj_x          => proj_x_sig,
                 proj_y          => proj_y_sig,
                 proj_valid      => proj_is_air_borne,
-                proj_color      => projectile_color,
                 board_array     => shifted_board_array,
                 impact_occured  => ball_impact,
-                ball_impact_pos => ball_impact_position
+                ball_impact_idx => ball_impact_idx
             );
-
+        
+        ------------------------------------------------------------------
+        -- Projectile Ball Renderer
+        ------------------------------------------------------------------
+        u_projectile_renderer: entity work.projectile_renderer
+            port map (
+                proj_x        => proj_x_sig,
+                proj_y        => proj_y_sig,
+                proj_valid    => proj_is_air_borne,
+                proj_color    => projectile_color,            
+                scanline_x    => scanline_x,
+                scanline_y    => scanline_y,
+                pixel_color   => proj_pixel_color,
+                pixel_valid   => proj_pixel_valid
+            );
     -- Clock 
     clk_process: process
     begin
@@ -417,6 +462,7 @@ architecture testbench of shooting_tb is
 
         wait for CLK_PERIOD * 5;
 
+        report "HELLO";
         shoot_ball <= '1'; -- shooting
         wait for 30 ns;
         shoot_ball <= '0';
