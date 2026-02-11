@@ -44,7 +44,7 @@ begin
             score_reg <= 0;
 
         elsif rising_edge(clk) then
-            if board_changed = '1' then
+            if board_changed = '1' and state = Game  then
                 score_reg <= score_reg + balls_removed;    
             end if;
         end if;

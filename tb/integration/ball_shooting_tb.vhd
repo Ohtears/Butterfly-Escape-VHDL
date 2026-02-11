@@ -257,8 +257,8 @@ architecture testbench of ball_shooting_tb is
 
         print_visual_board;
 
-        projectile_color <= PURPLE;
-        ball_impact_idx <= 5;
+        -- projectile_color <= SPECIAL_2;
+        -- ball_impact_idx <= 10;
 
         wait until spawn_trigger = '1';
         print_visual_board;
@@ -297,17 +297,17 @@ architecture testbench of ball_shooting_tb is
 
         wait for CLK_PERIOD * 35;
 
-        ball_impact <= '1';
-        wait for 20 ns;
-        ball_impact <= '0';
+        -- ball_impact <= '1';
+        -- wait for 20 ns;
+        -- ball_impact <= '0';
 
         print_visual_board;
         
         wait for CLK_PERIOD * 1.5;
         wait for 1 ms;
 
-        projectile_color <= BLUE;
-        ball_impact_idx <= 7;
+        projectile_color <= SPECIAL_2;
+        ball_impact_idx <= 10;
         ball_impact <= '1';
         wait for 20 ns;
         ball_impact <= '0';

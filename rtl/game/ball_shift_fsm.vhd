@@ -8,7 +8,7 @@ use work.board_pkg.all;
 
 entity ball_shift_fsm is
     generic (
-        SPAWN_RATE_MS   : integer := 1  -- Spawn new ball every 2000ms (also shifts existing balls)
+        SPAWN_RATE_MS   : integer := 4000  -- Spawn new ball every 2000ms (also shifts existing balls)
     );
     port (
         clk                 : in std_logic;
@@ -58,6 +58,7 @@ architecture rtl of ball_shift_fsm is
     signal pending_impact       : std_logic;
     signal pending_impact_idx   : integer range 0 to MAX_PATH_LENGTH - 1;
     signal pending_impact_color : color_t;
+    signal most_left_imp_idx_spc: integer range 0 to MAX_PATH_LENGTH - 1 := 0;
 
     signal shifted_board_array : spiral_path_t;
     signal end_position_filled : std_logic;
@@ -69,6 +70,7 @@ architecture rtl of ball_shift_fsm is
     signal group_map_by_color : group_map_by_color_t;
     signal temp_group_reg : group_map_by_color_t;
     signal balls_removed_reg : integer range 0 to 99;
+
     
 begin
     
@@ -179,14 +181,16 @@ begin
                     end if;
                 
                 when CHECKING => -- * in this stage i only add the player ball and shift the balls after it.  
-                    if pending_impact_color = SPECIAL_1 then
-                        NEXT_STATE <= EXPLODING_SPECIAL_1;
 
-                    elsif pending_impact_color = SPECIAL_2 then
-                        NEXT_STATE <= EXPLODING_SPECIAL_2;
+                    if write_board_to_mem = '1' then   
+                        if pending_impact_color = SPECIAL_1 then
+                            NEXT_STATE <= EXPLODING_SPECIAL_1;
 
-                    elsif write_board_to_mem = '1' then    
-                        NEXT_STATE <= EXPLODING;
+                        elsif pending_impact_color = SPECIAL_2 then
+                            NEXT_STATE <= EXPLODING_SPECIAL_2;
+                        else 
+                            NEXT_STATE <= EXPLODING;
+                        end if ;
                     else 
                         NEXT_STATE <= CHECKING;
 
@@ -279,10 +283,12 @@ begin
             special_1_compl <= '0';
             special_2_compl <= '0';
             index_impact_group <= 0;
+            most_left_imp_idx_spc <= 0;
             
 
         elsif rising_edge(clk) then
             ball_state <= NEXT_STATE;
+
 
             if ball_impact = '1' and pending_impact = '0' then --* added this because impact could happen when we are not in the queue state
                 pending_impact       <= '1';
@@ -322,6 +328,8 @@ begin
                         special_2_compl <= '0';
                         balls_removed_reg <= 0;
                         index_impact_group <= 0;
+                        most_left_imp_idx_spc <= 0;
+
 
                     when QUEUE =>
                         shifted_board_array <= shifted_board_array;
@@ -339,6 +347,8 @@ begin
                         special_2_compl <= '0';
                         balls_removed_reg <= 0;
                         index_impact_group <= 0;
+                        most_left_imp_idx_spc <= 0;
+
 
                     when CHECKING => --! edge case: if the ball is shooted at an empty position it will continue to shift without falling back
                         -- shift the positions after the impact and keep the ones behind it
@@ -376,6 +386,8 @@ begin
                         special_2_compl <= '0';
                         balls_removed_reg <= 0;
                         index_impact_group <= 0;
+                        most_left_imp_idx_spc <= 0;
+
 
                     when EXPLODING => 
                         temp_ball_pos_reg   <= shifted_board_array;
@@ -398,6 +410,8 @@ begin
                         special_1_compl <= '0';
                         special_2_compl <= '0';
                         index_impact_group <= 0;
+                        most_left_imp_idx_spc <= 0;
+
 
                     when EXPLODING_LEFT => 
                         shift_counter       <= MAX_PATH_LENGTH - 1;
@@ -409,6 +423,8 @@ begin
                         right_side_compl <= '0';
                         special_1_compl <= '0';
                         special_2_compl <= '0';
+                        most_left_imp_idx_spc <= 0;
+
 
                         -- eliminate all positions to the left of and including ball_impact_idx
                         if explosive_counter_1 <= MAX_PATH_LENGTH - 1 and explosive_counter_1 <= pending_impact_idx and
@@ -437,6 +453,7 @@ begin
                         left_side_compl <= '0';
                         special_1_compl <= '0';
                         special_2_compl <= '0';
+                        most_left_imp_idx_spc <= 0;
                         
                         -- eliminate all positions to the right of ball_impact_idx
 
@@ -478,19 +495,24 @@ begin
                             temp_ball_pos_reg(pending_impact_idx + 3).ball.color <= NO_BALL;
                             balls_removed := balls_removed + 1;
                         end if;
+
+                        most_left_imp_idx_spc <= pending_impact_idx;
                     
                         -- remove balls to the left (up to 3, check edges)
                         if pending_impact_idx - 1 >= 0 then
                             temp_ball_pos_reg(pending_impact_idx - 1).ball.color <= NO_BALL;
                             balls_removed := balls_removed + 1;
+                            most_left_imp_idx_spc <= pending_impact_idx - 1;
                         end if;
                         if pending_impact_idx - 2 >= 0 then
                             temp_ball_pos_reg(pending_impact_idx - 2).ball.color <= NO_BALL;
                             balls_removed := balls_removed + 1;
+                            most_left_imp_idx_spc <= pending_impact_idx - 2;
                         end if;
                         if pending_impact_idx - 3 >= 0 then
                             temp_ball_pos_reg(pending_impact_idx - 3).ball.color <= NO_BALL;
                             balls_removed := balls_removed + 1;
+                            most_left_imp_idx_spc <= pending_impact_idx - 3;
                         end if;
                     
                         special_1_compl <= '1';
@@ -507,16 +529,46 @@ begin
                         right_side_compl <= '0';
                         left_side_compl <= '0';
                         special_1_compl <= '0';
+                        most_left_imp_idx_spc <= 0;
+
+                        
+                        temp_ball_pos_reg(pending_impact_idx).ball.color <= NO_BALL;
 
                         -- elinimate the impact index and 6 balls behind it
-                        if explosive_counter_1 <= MAX_PATH_LENGTH - 1 and explosive_counter_1 <= pending_impact_idx and explosive_counter_1 < 6 then
-                                temp_ball_pos_reg(pending_impact_idx - explosive_counter_1).ball.color <= NO_BALL;
-                                explosive_counter_1 <= explosive_counter_1 + 1;
-                        else
-                            special_2_compl <= '1';
+                        if pending_impact_idx - 1 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 1).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 1;
+                        end if;
+                        if pending_impact_idx - 2 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 2).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 2;
+                        end if;
+                        if pending_impact_idx - 3 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 3).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 3;
+                        end if;
+                        -- remove balls to the left (up to 3, check edges)
+                        if pending_impact_idx - 4 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 4).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 4;
+                        end if;
+                        if pending_impact_idx - 5 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 5).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 5;
+                        end if;
+                        if pending_impact_idx - 6 >= 0 then
+                            temp_ball_pos_reg(pending_impact_idx - 6).ball.color <= NO_BALL;
+                            balls_removed := balls_removed + 1;
+                            -- most_left_imp_idx_spc <= pending_impact_idx - 6;
                         end if;
 
-                        balls_removed_reg <= explosive_counter_1;                         
+                        balls_removed_reg <= explosive_counter_1;  
+                        special_2_compl <= '1';                       
 
 
                     when EXPLODING_COMPACT => 
@@ -531,8 +583,8 @@ begin
                         special_2_compl <= '0';
 
                         if pending_impact_color = SPECIAL_1 then
-                            if explosive_counter_3 < MAX_PATH_LENGTH - 1 then
-                                if explosive_counter_3 >= pending_impact_idx - 2 then
+                            if explosive_counter_3 >= most_left_imp_idx_spc  then
+                                if explosive_counter_3 + balls_removed_reg  < MAX_PATH_LENGTH - 1 then
                                     -- shift left
                                     temp_ball_pos_reg(explosive_counter_3).ball <=
                                         temp_ball_pos_reg(explosive_counter_3 + balls_removed_reg).ball;
@@ -551,10 +603,13 @@ begin
                                 pending_impact_idx <= 0;
                                 pending_impact_color <= NO_BALL;
                                 index_impact_group <= 0;
+                                most_left_imp_idx_spc <= 0;
+
                             end if;
 
                         elsif pending_impact_color = SPECIAL_2 then
-                            if explosive_counter_3 < MAX_PATH_LENGTH - 1 then
+
+                            if explosive_counter_3 + balls_removed_reg < MAX_PATH_LENGTH - 1 then
                                 if explosive_counter_3 >= pending_impact_idx - 6 then
                                     -- shift left
                                     temp_ball_pos_reg(explosive_counter_3).ball <=
@@ -574,6 +629,8 @@ begin
                                 pending_impact_idx <= 0;
                                 pending_impact_color <= NO_BALL;
                                 index_impact_group <= 0;
+                                most_left_imp_idx_spc <= 0;
+
                             end if;
 
                         else
@@ -601,6 +658,8 @@ begin
                                 pending_impact_idx <= 0;
                                 pending_impact_color <= NO_BALL;
                                 index_impact_group <= 0;
+                                most_left_imp_idx_spc <= 0;
+
                             end if;
                         end if;
 
@@ -619,6 +678,8 @@ begin
                         pending_impact_color <= NO_BALL;            
                         balls_removed_reg <= 0;
                         index_impact_group <= 0;
+                        most_left_imp_idx_spc <= 0;
+
 
 
                 end case;

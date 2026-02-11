@@ -140,11 +140,11 @@ begin
                     NEXT_STATE <= IDLE;
                 end if;
             when Waiting => 
-                -- if can_shoot = '1' then
+                if can_shoot = '1' then
                     NEXT_STATE <= Ready;
-                -- else
-                    -- NEXT_STATE <= Waiting;
-                -- end if;
+                else
+                    NEXT_STATE <= Waiting;
+                end if;
             when Ready => 
                 if shoot = '1' then
                     NEXT_STATE <= Fire; 

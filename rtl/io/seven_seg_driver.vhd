@@ -42,7 +42,7 @@ architecture rtl of seven_seg_driver is
             when 'O'    => return "1000000";
             when 'S'    => return "0010010";
             when 'd'    => return "0100001";
-            when 'r'    => return "0101111";
+            when 'r'    => return "1000111";
             when ' '    => return "1111111";
             when others => return "1111111";
         end case;
