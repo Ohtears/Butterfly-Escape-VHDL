@@ -45,6 +45,7 @@ architecture testbench of ball_shooting_tb is
     signal time_sec            : integer range 0 to 99;
     signal game_time_sig            : integer range 0 to 99;
     signal shifted_board_array : spiral_path_t;
+    signal player_ball_color : color_t;
 
     -- Ball shift FSM signals
     signal new_board_array : spiral_path_t;
@@ -67,7 +68,8 @@ architecture testbench of ball_shooting_tb is
     signal balls_removed : integer range 0 to 99;
     signal ball_impact_idx : integer range 0 to MAX_PATH_LENGTH - 1;
     signal projectile_color : color_t;
-
+    signal write_board : std_logic;
+    signal player_state : player_state_t;
     -- Helper procedures
 
     procedure print_visual_board is
@@ -125,7 +127,8 @@ architecture testbench of ball_shooting_tb is
                 timer_1sec      => timer_1sec,
                 time_sec        => game_time_sig,
                 board_is_valid  => board_is_valid,
-                lose_condition  => lose_condition
+                lose_condition  => lose_condition,
+                board_changed   => write_board
     
             );
     
@@ -168,7 +171,7 @@ architecture testbench of ball_shooting_tb is
                 last_position_index => last_position_index,
                 balls_removed_t     => balls_removed,
                 match_found         => match_found,
-                -- write_board_to_mem  => write_board,
+                write_board_to_mem  => write_board,
                 spawn_trigger       => spawn_trigger
      
             );
@@ -198,6 +201,24 @@ architecture testbench of ball_shooting_tb is
                 tick_1s      => timer_1sec,
                 tick_2s      => timer_2sec
             );
+
+        u_player_fsm: entity work.ball_shooting
+        port map (
+            clk                 => clk,
+            reset_n             => RESET_N,
+            lfsr_state          => lfsr_out,
+            shoot               => shoot_p,
+            turn_left           => turn_left,
+            turn_right          => turn_right,
+            game_state          => game_state,
+            player_state_out    => player_state,
+            spawn_color         => player_ball_color,
+            timer_1sec          => timer_1sec,
+            board_changed       => write_board,
+            balls_removed       => balls_removed
+
+        );
+
 
     -- Clock 
     clk_process: process
@@ -276,14 +297,20 @@ architecture testbench of ball_shooting_tb is
 
         wait for CLK_PERIOD * 35;
 
-        report "This is a message";
         ball_impact <= '1';
         wait for 20 ns;
         ball_impact <= '0';
 
         print_visual_board;
-
+        
         wait for CLK_PERIOD * 1.5;
+        wait for 1 ms;
+
+        projectile_color <= BLUE;
+        ball_impact_idx <= 7;
+        ball_impact <= '1';
+        wait for 20 ns;
+        ball_impact <= '0';
 
         print_visual_board;
 

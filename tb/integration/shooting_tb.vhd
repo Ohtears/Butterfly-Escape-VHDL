@@ -156,7 +156,8 @@ architecture testbench of shooting_tb is
                 timer_1sec      => timer_1sec,
                 time_sec        => game_time_sig,
                 board_is_valid  => board_is_valid,
-                lose_condition  => lose_condition
+                lose_condition  => lose_condition,
+                board_changed   => write_board
     
             );
     
@@ -218,7 +219,9 @@ architecture testbench of shooting_tb is
                 spawn_color         => player_ball_color,
                 degree_out          => degree_sig,
                 timer_1sec          => timer_1sec,
-                player_shot         => player_has_shot
+                player_shot         => player_has_shot,
+                balls_removed       => balls_removed,
+                board_changed       => write_board
     
             );
     

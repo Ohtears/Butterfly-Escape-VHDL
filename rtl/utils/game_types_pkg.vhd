@@ -26,7 +26,9 @@ package game_types_pkg is
         EXPLODING,
         EXPLODING_LEFT,
         EXPLODING_RIGHT,
-        EXPLODING_COMPACT
+        EXPLODING_COMPACT,
+        EXPLODING_SPECIAL_1,
+        EXPLODING_SPECIAL_2
 
     );
 

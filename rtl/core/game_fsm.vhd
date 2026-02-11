@@ -15,6 +15,7 @@ entity game_fsm is
         board_is_valid  : in std_logic;
         balls_removed   : in integer range 0 to 99;
         timer_1sec      : in std_logic;
+        board_changed   : in std_logic;
 
         score           : out integer range 0 to 99; 
         time_sec        : out integer range 0 to 99;
@@ -27,7 +28,7 @@ architecture rtl of game_fsm is
 
     signal score_reg           : integer range 0 to 99   := 0;
     signal time_reg            : integer range 0 to 99   := 0;
-        
+
     signal state               : game_state_t;
     signal NEXT_STATE          : game_state_t;
 
@@ -37,10 +38,16 @@ begin
     -- Score Manager
     ------------------------------------------------------------------
 
-    score_mng: process(balls_removed)
+    score_mng: process(clk, reset_n)
     begin 
-        score_reg <= balls_removed; -- for every ball removed we get 1 score
-    
+        if reset_n = '0' then
+            score_reg <= 0;
+
+        elsif rising_edge(clk) then
+            if board_changed = '1' then
+                score_reg <= score_reg + balls_removed;    
+            end if;
+        end if;
     end process;    
     ------------------------------------------------------------------
     -- Main Game Finite State Machine 
@@ -84,7 +91,7 @@ begin
                 if lose_condition = '1' then
                     NEXT_STATE <= Lose;
                 
-                elsif score_reg >= 10 then
+                elsif score_reg >= 30 then
                     NEXT_STATE <= Win;
                 else 
                     NEXT_STATE <= Game;

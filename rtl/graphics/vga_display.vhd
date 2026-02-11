@@ -214,7 +214,7 @@ begin
         end if;
     end process;
 
-    render_process: process(x_pos, y_pos, game_state, degree, cache_valid, display_buffer, ball_cache_A, ball_cache_B, board_array, proj_pixel_valid, proj_pixel_rgb)
+    render_process: process(x_pos, y_pos, game_state, player_color, player_state, degree, cache_valid, display_buffer, ball_cache_A, ball_cache_B, board_array, proj_pixel_valid, proj_pixel_rgb)
     variable temp_color : std_logic_vector(11 downto 0);
     variable v_color_out : std_logic_vector(11 downto 0);
     variable ball_data : std_logic_vector(31 downto 0);

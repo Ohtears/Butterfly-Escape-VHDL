@@ -9,15 +9,17 @@ use work.board_pkg.all;
 entity ball_shooting is
 
     port (
-        clk          : in std_logic;
-        reset_n      : in std_logic;
-
-        lfsr_state   : in std_logic_vector(31 downto 0);
-        game_state   : in game_state_t;
-        shoot        : in std_logic;
-        turn_left    : in std_logic;
-        turn_right   : in std_logic;
-        timer_1sec   : in std_logic;
+        clk           : in std_logic;
+        reset_n       : in std_logic;
+ 
+        lfsr_state    : in std_logic_vector(31 downto 0);
+        game_state    : in game_state_t;
+        shoot         : in std_logic;
+        turn_left     : in std_logic;
+        turn_right    : in std_logic;
+        timer_1sec    : in std_logic;
+        balls_removed : in integer range 0 to 99;
+        board_changed : in std_logic;
 
         spawn_color  : out color_t;
         player_shot  : out std_logic; -- i added this because if the player shoots when the cannon could be in cooldown mode.
@@ -29,12 +31,19 @@ end entity;
 
 architecture rtl of ball_shooting is
     
-    signal deg_reg           : integer range -90 to 90 := 0;
+    signal deg_reg                : integer range -90 to 90 := 0;
+     
+    signal random_ball_color      : color_t; -- the ball that is randomly generated to shoot
+    signal shoot_counter          : integer;
+    signal can_shoot              : std_logic;
+
+    signal balls_accumulated  : integer range 0 to 99 := 0;
     
-    signal random_ball_color : color_t; -- the ball that is randomly generated to shoot
-    signal shoot_counter     : integer;
-    signal can_shoot         : std_logic;
-    
+    signal can_get_special        : std_logic; -- if 0 then the player can only achieve special 1, if 1 then player can only obtain special 2
+    signal special_ball_2_granted : std_logic;
+    signal special_ball_1_granted : std_logic;
+    signal special_ball_reg       : color_t;
+
     -- fsm types
     signal player_state  : player_state_t;
     signal NEXT_STATE    : player_state_t;
@@ -42,6 +51,52 @@ architecture rtl of ball_shooting is
 begin
 
     player_state_out <= player_state;
+
+    -- special ball 1: delete radius 3, special_ball 2: delete 6 balls before the impact
+    -- grant the player special balls when they destroy 10 or 5 balls. -- *(10 balls for special 2 and 5 balls for special 1)
+    special_ball: process(clk, reset_n)
+    begin
+
+        if reset_n = '0' then
+            special_ball_2_granted <= '0';
+            special_ball_1_granted <= '0';
+            balls_accumulated <= 0;
+            can_get_special <= '0';
+            special_ball_reg <= NO_BALL;
+
+        elsif rising_edge(clk) then
+            
+            
+            if spawn_color = SPECIAL_1 or spawn_color = SPECIAL_2 then
+                special_ball_reg <= NO_BALL;
+            elsif special_ball_2_granted = '1' then
+                special_ball_reg <= SPECIAL_2;
+            elsif special_ball_1_granted = '1' then
+                special_ball_reg <= SPECIAL_1;
+            end if;
+
+            if board_changed = '1' then
+                balls_accumulated <= balls_accumulated + balls_removed;
+            end if;
+
+            if balls_accumulated >= 7 and can_get_special = '1' then
+                special_ball_2_granted <= '1';
+                balls_accumulated <= 0;
+                can_get_special <= '0'; -- player now can get special 1
+
+            elsif balls_accumulated >= 3 and can_get_special = '0' then
+                special_ball_1_granted <= '1';
+                balls_accumulated <= 0;
+                can_get_special <= '1'; -- player now can get special 2
+
+            else
+                special_ball_2_granted <= '0';
+                special_ball_1_granted <= '0';
+
+            end if;
+        end if;
+
+    end process;
 
     -- Convert LFSR to color (0-4 maps to 5 colors)
     ball_color_rnd: process(lfsr_state)
@@ -85,11 +140,11 @@ begin
                     NEXT_STATE <= IDLE;
                 end if;
             when Waiting => 
-                if can_shoot = '1' then
+                -- if can_shoot = '1' then
                     NEXT_STATE <= Ready;
-                else
-                    NEXT_STATE <= Waiting;
-                end if;
+                -- else
+                    -- NEXT_STATE <= Waiting;
+                -- end if;
             when Ready => 
                 if shoot = '1' then
                     NEXT_STATE <= Fire; 
@@ -115,7 +170,12 @@ begin
             player_state <= NEXT_STATE;
 
             if NEXT_STATE = Ready and player_state = Waiting then
-                spawn_color <= random_ball_color;
+            
+                if special_ball_reg = SPECIAL_1 or special_ball_reg = SPECIAL_2 then
+                    spawn_color <= special_ball_reg;
+                else
+                    spawn_color <= random_ball_color;
+                end if;
             end if;
 
             case NEXT_STATE is 

@@ -49,7 +49,7 @@ entity butterfly_escape is
 		-- DRAM_RAS_N : out std_logic;
 		-- DRAM_UDQM  : out std_logic;
 		-- DRAM_WE_N  : out std_logic;
-
+                                         --todo emtiaz
     );
 end entity;
 
@@ -135,7 +135,8 @@ begin
             timer_1sec      => timer_1sec,
             time_sec        => game_time_sig,
             board_is_valid  => board_is_valid,
-            lose_condition  => lose_condition
+            lose_condition  => lose_condition,
+            board_changed   => write_board
 
         );
 
@@ -195,8 +196,10 @@ begin
             spawn_color         => player_ball_color,
             degree_out          => degree_sig,
             timer_1sec          => timer_1sec,
+            balls_removed       => balls_removed,
             player_shot         => player_has_shot,
-            player_state_out    => player_state
+            player_state_out    => player_state,
+            board_changed       => write_board
 
         );
 
