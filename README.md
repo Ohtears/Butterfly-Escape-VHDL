@@ -4,11 +4,11 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-FPGA-orange.svg)](https://en.wikipedia.org/wiki/Field-programmable_gate_array)
 
-A Zuma-inspired puzzle game fully implemented in **VHDL** and deployed on **FPGA hardware** with VGA output.
+The game is inspired by the original Butterfly-Escape game and it is implemented by VHDL and deployed on FPGA hardware with VGA output.2
 
 ---
 
-## 📸 Initialization Screen
+## 📸 Initialization
 
 <p align="center">
   <img src="Imgs&Vids/board_init.jpg" width="600">
@@ -20,9 +20,9 @@ A Zuma-inspired puzzle game fully implemented in **VHDL** and deployed on **FPGA
 
 ## 👨‍💻 Contributors
 
-| Name |
-|------|
-| **Ashkan Marali** |
+| Name                  |
+| --------------------- |
+| **Ashkan Marali**     |
 | **Alireza Sobhdoost** |
 
 ---
@@ -217,13 +217,13 @@ The system is based on multiple interconnected FSMs:
 
 ## 🎮 Controls
 
-| Button | Function |
-|--------|----------|
-| BTN1 | Rotate Right |
-| BTN4 | Rotate Left |
-| BTN2 | Shoot |
-| BTN3 | Start |
-| RSTN | Reset |
+| Button | Function     |
+| ------ | ------------ |
+| BTN1   | Rotate Right |
+| BTN4   | Rotate Left  |
+| BTN2   | Shoot        |
+| BTN3   | Start        |
+| RSTN   | Reset        |
 
 ---
 
@@ -239,12 +239,19 @@ The system is based on multiple interconnected FSMs:
 ### Commands
 
 ```bash
-make compile
-make compile-tb
-make test-all
-make simu <testbench>
-make wave <testbench>
+make compile <entity's name>
+make compile-tb <test-bench's entity name>
+make simu <test-bench's entity name>
+make wave <test-bench's entity name>
 ````
+as an example
+```bash
+make compile board_pkg,game_types_pkg,lfsr_pkg,graphics_pkg,led_manager,seven_seg_driver,button_ctrl,game_fsm,memory,lfsr_generator,board_gen,ball_shift_fsm,ball_shooting,vga_controller,projectile_renderer,projectile_fsm,collision_detector,vga_display,global_timer,board_to_ram,butterfly_escape
+```
+```bash
+make compile-tb lfsr_tb
+make simu lfsr_tb
+```
 
 ---
 
@@ -259,14 +266,12 @@ Butterfly-Escape-VHDL/
 ├── Imgs&Vids/    # Images and GIFs
 ├── synthesis/    # FPGA synthesis
 ├── sim/          # Simulation outputs
-└── README.md
 ```
 
 ---
 
 ## 💾 Memory Architecture
 
-* On-chip dual-port RAM
 * 32-bit encoded ball data
 * Parallel VGA and logic access
 * Buffered write system
@@ -293,14 +298,15 @@ To prevent visual artifacts:
 
 ## ⚙️ Technical Specifications
 
-| Parameter        | Value      |
-| ---------------- | ---------- |
-| System Clock     | 50 MHz     |
-| VGA Resolution   | 640×480    |
-| Color Depth      | 12-bit     |
-| Ball Speed       | 20 px/s    |
-| Projectile Speed | 8 px/frame |
-| Timer Tick       | 1 s        |
+| Parameter         | Value                       |
+| ----------------- | --------------------------- |
+| System Clock      | 50 MHz                      |
+| VGA Resolution    | 640×480                     |
+| FPGA Resource Use | ~8k LUTs                    |
+| FPGA Board        | Cyclone V FPGA 5CEBA4F23C7N |
+| Color Depth       | 12-bit                      |
+| Projectile Speed  | 8 px/frame                  |
+| Timer Tick        | 1 s                         |
 
 ---
 
@@ -313,7 +319,7 @@ This project is developed for educational purposes under the MIT [LICENSE](LICEN
 ## 🙏 Acknowledgments
 
 * Guilan University – Computer Engineering
-* Course: Computer Architecture & Design
+* Course: Computer Aided Digital Systems by Dr. Aminian
 * Tools: Quartus, GHDL, GTKWave
 * Platform: Cyclone V FPGA
 
