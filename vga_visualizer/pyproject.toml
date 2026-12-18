@@ -1,0 +1,17 @@
+[project]
+name = "vga-visualizer"
+version = "0.2.0"
+description = "Render Butterfly-Escape VGA testbench pixel dumps to PNG frames (CUDA with CPU fallback)"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+# GPU backend: custom CUDA kernels compiled at runtime with NVRTC through CuPy.
+# The [ctk] extra pulls the CUDA 13 headers/NVRTC as wheels, so no system toolkit is needed.
+cuda = ["cupy-cuda13x[ctk]>=14"]
+
+[tool.uv]
+package = false

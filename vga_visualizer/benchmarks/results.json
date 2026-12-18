@@ -1,0 +1,63 @@
+{
+  "input": {
+    "mb": 74.900723,
+    "lines": 1859496,
+    "frames": 7
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900H (20 threads)",
+    "python": "3.12.11",
+    "numpy": "2.5.5",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "cupy": "14.3.0",
+    "cuda_runtime": "13.5"
+  },
+  "phases": {
+    "before \u00b7 legacy (CPU only)": {
+      "frames": 7,
+      "parse": 2.0030639750002592,
+      "fill": 5.795811059000698,
+      "save": 0.020676954998634756,
+      "total": 7.819551988999592
+    },
+    "after \u00b7 CPU \u00b7 2-way": {
+      "frames": 7,
+      "parse": 0.36675889999969513,
+      "fill": 0.07606131600005028,
+      "save": 0.006046698001227924,
+      "total": 0.44888376600101765
+    },
+    "after \u00b7 CPU \u00b7 4-way": {
+      "frames": 7,
+      "parse": 0.3684698099987145,
+      "fill": 0.10247772600087046,
+      "save": 0.00603497299925948,
+      "total": 0.47669543599840836
+    },
+    "after \u00b7 CUDA \u00b7 2-way": {
+      "frames": 7,
+      "parse": 0.045415029000650975,
+      "fill": 0.0016586629990342772,
+      "save": 0.005202876996918349,
+      "total": 0.052329801001178566
+    },
+    "after \u00b7 CUDA \u00b7 4-way": {
+      "frames": 7,
+      "parse": 0.04680849599935755,
+      "fill": 0.001748976999806473,
+      "save": 0.005494206001458224,
+      "total": 0.05373064199920918
+    }
+  },
+  "end_to_end": {
+    "before \u00b7 legacy": 8.199444035000852,
+    "after \u00b7 CPU \u00b7 4-way": 0.5264958970001317,
+    "after \u00b7 CUDA \u00b7 4-way (kernel cache warm)": 0.47514482400038105,
+    "after \u00b7 CUDA \u00b7 4-way (first run, compiles kernels)": 4.475243586999568
+  },
+  "checks": {
+    "legacy == after CPU 2-way": true,
+    "legacy == after CUDA 2-way": true,
+    "CPU 4-way == CUDA 4-way": true
+  }
+}

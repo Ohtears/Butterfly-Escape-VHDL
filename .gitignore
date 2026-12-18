@@ -15,3 +15,9 @@ db/
 .qsys_edit/
 *.qws
 *.rpt
+
+# vga_visualizer
+vga_visualizer/.venv/
+__pycache__/
+rendered_frames/
+vga_output.txt

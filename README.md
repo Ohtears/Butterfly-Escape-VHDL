@@ -253,6 +253,30 @@ make compile-tb lfsr_tb
 make simu lfsr_tb
 ```
 
+### Rendering VGA Testbench Output
+
+`vga_output_tb` writes every non-black pixel to `vga_output.txt`.
+`vga_visualizer/vga_visualizer.py` turns that dump into PNG frames in `rendered_frames/`.
+It fills the gaps left by black pixels with a **4-way nearest-colour scan**: left→right and right→left along each row, then top→bottom and bottom→top for rows that are completely empty.
+
+It uses [uv](https://docs.astral.sh/uv/):
+
+```bash
+cd vga_visualizer
+uv sync --extra cuda      # GPU backend (CuPy + CUDA 13 wheels); use plain `uv sync` for CPU only
+uv run vga_visualizer.py /path/to/vga_output.txt -o /path/to/rendered_frames
+```
+
+| Option | Meaning |
+|---|---|
+| `--backend auto\|cuda\|cpu` | `auto` (default) uses the custom CUDA kernels in `vga_kernels.cu` and falls back to the NumPy CPU path if no GPU or CuPy is available |
+| `--ways 4\|2\|0` | `4` (default) also fills empty rows vertically; `2` is horizontal only and gives exactly the output of the old script; `0` writes the raw samples |
+| `--png-level 0-9` | PNG compression level (default 1; `6` gives byte-identical files to the old script) |
+
+On the real `vga_output_tb` dump (75 MB, 7 frames), the old script took **7.8 s**. The CPU backend takes **0.48 s (16×)** and the CUDA backend on an RTX 4060 Laptop **54 ms (146×)**. In 2-way mode the decoded pixels are identical to the old script's.
+
+📖 **[How it works, with diagrams, samples and the full benchmark → `vga_visualizer/README.md`](vga_visualizer/README.md)**
+
 ---
 
 ## 📁 Project Structure
